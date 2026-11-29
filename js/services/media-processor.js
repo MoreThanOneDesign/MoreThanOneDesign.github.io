@@ -28,9 +28,17 @@ export const PLATFORM_REQUIREMENTS = {
     instagram: {
         imageFormat: 'image/jpeg',
         extension: 'jpg',
+
+        minWidth: 320,
         maxWidth: 1440,
+
+        minAspectRatio: 0.8,
+        maxAspectRatio: 1.91,
+
         maxFileSize: 8 * 1024 * 1024,
-        background: '#FFFFFF'
+
+        background: '#FFFFFF',
+        resizeMode: 'contain'
     }
 };
 
@@ -40,6 +48,7 @@ export const PLATFORM_REQUIREMENTS = {
    ========================================= */
 
 export function validateMedia(file) {
+
     if (!(file instanceof File)) {
         throw new Error('No valid file selected.');
     }
@@ -52,6 +61,10 @@ export function validateMedia(file) {
 
     if (!isImage && !isVideo) {
         throw new Error('Unsupported file format.');
+    }
+
+    if (file.size === 0) {
+        throw new Error('The selected file is empty.');
     }
 
     if (file.size > MEDIA_CONFIG.maxUploadSize) {
@@ -73,18 +86,37 @@ export function validateMedia(file) {
    ========================================= */
 
 function loadImage(file) {
+
     return new Promise((resolve, reject) => {
+
         const url = URL.createObjectURL(file);
         const image = new Image();
 
         image.onload = () => {
+
             URL.revokeObjectURL(url);
+
+            if (
+                !image.naturalWidth ||
+                !image.naturalHeight
+            ) {
+                reject(
+                    new Error('Invalid image dimensions.')
+                );
+
+                return;
+            }
+
             resolve(image);
         };
 
         image.onerror = () => {
+
             URL.revokeObjectURL(url);
-            reject(new Error('Unable to load image.'));
+
+            reject(
+                new Error('Unable to load image.')
+            );
         };
 
         image.src = url;
@@ -97,11 +129,17 @@ function loadImage(file) {
    ========================================= */
 
 function canvasToBlob(canvas, type, quality) {
+
     return new Promise((resolve, reject) => {
+
         canvas.toBlob(
             blob => {
+
                 if (!blob) {
-                    reject(new Error('Image conversion failed.'));
+                    reject(
+                        new Error('Image conversion failed.')
+                    );
+
                     return;
                 }
 
@@ -115,98 +153,272 @@ function canvasToBlob(canvas, type, quality) {
 
 
 /* =========================================
-   IMAGE CONVERSION
+   CALCULATE PLATFORM DIMENSIONS
    ========================================= */
 
-export async function convertImage(file, options = {}) {
+function calculateDimensions(
+    originalWidth,
+    originalHeight,
+    options = {}
+) {
+
     const {
-        format = 'image/jpeg',
-        extension = 'jpg',
-        quality = MEDIA_CONFIG.jpegQuality,
+        minWidth = 320,
         maxWidth = 1440,
-        maxFileSize = 8 * 1024 * 1024,
-        background = '#FFFFFF'
+        minAspectRatio = 0.8,
+        maxAspectRatio = 1.91
     } = options;
 
-    const metadata = validateMedia(file);
+    const originalRatio =
+        originalWidth / originalHeight;
 
-    if (metadata.kind !== 'image') {
-        throw new Error('Selected file is not an image.');
+    let targetRatio = originalRatio;
+
+    if (originalRatio < minAspectRatio) {
+        targetRatio = minAspectRatio;
     }
 
-    const image = await loadImage(file);
+    if (originalRatio > maxAspectRatio) {
+        targetRatio = maxAspectRatio;
+    }
+
+    const requiredWidth = Math.max(
+        originalWidth,
+        originalHeight * targetRatio
+    );
+
+    let width = Math.round(
+        Math.min(
+            maxWidth,
+            Math.max(minWidth, requiredWidth)
+        )
+    );
+
+    let height = Math.max(
+        1,
+        Math.round(width / targetRatio)
+    );
+
+    // Correct rounding at aspect ratio boundaries.
+
+    if (width / height < minAspectRatio) {
+        height = Math.floor(
+            width / minAspectRatio
+        );
+    }
+
+    if (width / height > maxAspectRatio) {
+        height = Math.ceil(
+            width / maxAspectRatio
+        );
+    }
+
+    // Fit the complete image inside the canvas.
 
     const scale = Math.min(
-        1,
-        maxWidth / image.naturalWidth
+        width / originalWidth,
+        height / originalHeight
     );
 
-    const width = Math.max(
-        1,
-        Math.round(image.naturalWidth * scale)
-    );
+    const drawWidth = originalWidth * scale;
+    const drawHeight = originalHeight * scale;
 
-    const height = Math.max(
-        1,
-        Math.round(image.naturalHeight * scale)
-    );
+    const offsetX = (width - drawWidth) / 2;
+    const offsetY = (height - drawHeight) / 2;
 
-    const canvas = document.createElement('canvas');
+    return {
+        width,
+        height,
+        drawWidth,
+        drawHeight,
+        offsetX,
+        offsetY,
 
-    canvas.width = width;
-    canvas.height = height;
+        originalRatio,
+
+        targetRatio: width / height,
+
+        padded:
+            Math.abs(width - drawWidth) > 1 ||
+            Math.abs(height - drawHeight) > 1,
+
+        resized:
+            width !== originalWidth ||
+            height !== originalHeight
+    };
+}
+
+
+/* =========================================
+   DRAW IMAGE
+   ========================================= */
+
+function drawImageToCanvas(
+    image,
+    dimensions,
+    background,
+    format
+) {
+
+    const canvas =
+        document.createElement('canvas');
+
+    canvas.width = dimensions.width;
+    canvas.height = dimensions.height;
 
     const ctx = canvas.getContext('2d');
 
     if (!ctx) {
-        throw new Error('Unable to initialize image processing.');
+        throw new Error(
+            'Unable to initialize image processing.'
+        );
     }
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
     if (format === 'image/jpeg') {
+
         ctx.fillStyle = background;
-        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
     }
 
-    ctx.drawImage(image, 0, 0, width, height);
+    ctx.drawImage(
+        image,
+        dimensions.offsetX,
+        dimensions.offsetY,
+        dimensions.drawWidth,
+        dimensions.drawHeight
+    );
+
+    return canvas;
+}
+
+
+/* =========================================
+   IMAGE CONVERSION
+   ========================================= */
+
+export async function convertImage(
+    file,
+    options = {}
+) {
+
+    const {
+        format = options.imageFormat || 'image/jpeg',
+        extension = 'jpg',
+
+        quality = MEDIA_CONFIG.jpegQuality,
+
+        minWidth = 320,
+        maxWidth = 1440,
+
+        minAspectRatio = 0.8,
+        maxAspectRatio = 1.91,
+
+        maxFileSize = 8 * 1024 * 1024,
+
+        background = '#FFFFFF'
+    } = options;
+
+    const metadata = validateMedia(file);
+
+    if (metadata.kind !== 'image') {
+        throw new Error(
+            'Selected file is not an image.'
+        );
+    }
+
+    const image = await loadImage(file);
+
+    let currentMaxWidth = maxWidth;
 
     let currentQuality = quality;
 
-    let blob = await canvasToBlob(
-        canvas,
-        format,
-        currentQuality
-    );
+    let dimensions;
+    let blob;
 
-    while (
-        blob.size > maxFileSize &&
-        currentQuality > 0.6
-    ) {
-        currentQuality = Math.max(
-            0.6,
-            currentQuality - 0.05
+    // Try quality compression first.
+    // Reduce dimensions if compression is insufficient.
+
+    while (true) {
+
+        dimensions = calculateDimensions(
+            image.naturalWidth,
+            image.naturalHeight,
+            {
+                minWidth,
+                maxWidth: currentMaxWidth,
+                minAspectRatio,
+                maxAspectRatio
+            }
         );
+
+        const canvas = drawImageToCanvas(
+            image,
+            dimensions,
+            background,
+            format
+        );
+
+        currentQuality = quality;
 
         blob = await canvasToBlob(
             canvas,
             format,
             currentQuality
         );
-    }
 
-    if (blob.size > maxFileSize) {
-        throw new Error(
-            'Image exceeds the platform file size limit.'
+        while (
+            blob.size > maxFileSize &&
+            currentQuality > 0.6
+        ) {
+
+            currentQuality = Math.max(
+                0.6,
+                currentQuality - 0.05
+            );
+
+            blob = await canvasToBlob(
+                canvas,
+                format,
+                currentQuality
+            );
+        }
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+        if (blob.size <= maxFileSize) {
+            break;
+        }
+
+        if (currentMaxWidth <= minWidth) {
+            throw new Error(
+                'Unable to reduce image to the platform file size limit.'
+            );
+        }
+
+        currentMaxWidth = Math.max(
+            minWidth,
+            Math.floor(currentMaxWidth * 0.85)
         );
     }
 
     if (blob.type !== format) {
-        throw new Error('Requested image format is not supported.');
+        throw new Error(
+            'Requested image format is not supported.'
+        );
     }
 
-    const baseName = file.name.replace(/\.[^.]+$/, '');
+    const baseName =
+        file.name.replace(/\.[^.]+$/, '');
 
     const convertedFile = new File(
         [blob],
@@ -219,11 +431,21 @@ export async function convertImage(file, options = {}) {
 
     return {
         file: convertedFile,
-        width,
-        height,
+
+        width: dimensions.width,
+        height: dimensions.height,
+
+        originalWidth: image.naturalWidth,
+        originalHeight: image.naturalHeight,
+
         size: convertedFile.size,
+
         quality: currentQuality,
-        format
+
+        format,
+
+        padded: dimensions.padded,
+        resized: dimensions.resized
     };
 }
 
@@ -236,6 +458,7 @@ export async function prepareMediaForPlatform(
     file,
     platform
 ) {
+
     const metadata = validateMedia(file);
 
     const requirements =
@@ -258,29 +481,50 @@ export async function prepareMediaForPlatform(
     const aspectRatio =
         image.naturalWidth / image.naturalHeight;
 
-    if (
-        platform === 'instagram' &&
-        (aspectRatio < 0.8 || aspectRatio > 1.91)
-    ) {
-        throw new Error(
-            'Image aspect ratio is not supported for Instagram feed posts.'
-        );
-    }
+    const correctFormat =
+        file.type === requirements.imageFormat;
+
+    const correctFileSize =
+        file.size <= requirements.maxFileSize;
+
+    const correctWidth =
+        image.naturalWidth >= requirements.minWidth &&
+        image.naturalWidth <= requirements.maxWidth;
+
+    const correctAspectRatio =
+        aspectRatio >= requirements.minAspectRatio &&
+        aspectRatio <= requirements.maxAspectRatio;
+
+    // Reuse original if it already meets
+    // all platform requirements.
 
     if (
-        file.type === requirements.imageFormat &&
-        file.size <= requirements.maxFileSize &&
-        image.naturalWidth <= requirements.maxWidth
+        correctFormat &&
+        correctFileSize &&
+        correctWidth &&
+        correctAspectRatio
     ) {
+
         return {
             original: file,
             processed: file,
+
             converted: false,
+            resized: false,
+            padded: false,
+
             platform,
+
             width: image.naturalWidth,
-            height: image.naturalHeight
+            height: image.naturalHeight,
+
+            originalWidth: image.naturalWidth,
+            originalHeight: image.naturalHeight
         };
     }
+
+    // Automatically convert and resize.
+    // No cropping or stretching.
 
     const result = await convertImage(
         file,
@@ -290,10 +534,21 @@ export async function prepareMediaForPlatform(
     return {
         original: file,
         processed: result.file,
+
         converted: true,
+
+        resized: result.resized,
+        padded: result.padded,
+
         platform,
+
         width: result.width,
-        height: result.height
+        height: result.height,
+
+        originalWidth: result.originalWidth,
+        originalHeight: result.originalHeight,
+
+        quality: result.quality
     };
 }
 
@@ -302,12 +557,17 @@ export async function prepareMediaForPlatform(
    MULTI-PLATFORM PREPARATION
    ========================================= */
 
-export async function prepareMedia(file, platforms) {
+export async function prepareMedia(
+    file,
+    platforms
+) {
+
     const metadata = validateMedia(file);
 
     const versions = {};
 
     for (const platform of new Set(platforms)) {
+
         versions[platform] =
             await prepareMediaForPlatform(
                 file,
