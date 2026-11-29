@@ -1,6 +1,8 @@
 
 import { supabase } from './services/supabase-client.js';
 import { requireAuth } from './services/auth-guard.js';
+import { validateMedia } from './services/media-processor.js';
+import { uploadMultipleMedia } from './services/media-storage.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -52,6 +54,7 @@ const statusText = s => ({
 
 function notify(msg, error = false) {
     const n = $('#cp-notice');
+
     n.textContent = msg;
     n.hidden = false;
     n.classList.toggle('error', error);
@@ -113,6 +116,7 @@ function renderCalendar() {
 
     for (let i = 0; i < 42; i++) {
         const d = new Date(start);
+
         d.setDate(start.getDate() + i);
 
         const key = isoDate(d);
@@ -261,6 +265,50 @@ async function load() {
 }
 
 // ==========================================
+// MEDIA HELPERS
+// ==========================================
+
+function getInstagramPath(media) {
+    return media?.versions?.instagram?.path ||
+        media?.path ||
+        '';
+}
+
+function isInstagramReady(media) {
+    return (
+        media?.kind === 'image' &&
+        /\.jpe?g$/i.test(getInstagramPath(media))
+    );
+}
+
+function getMediaDescription(media) {
+    const descriptions = [];
+
+    descriptions.push(
+        media.kind === 'video'
+            ? 'Video'
+            : 'Image'
+    );
+
+    if (media.original?.type) {
+        const originalFormat =
+            media.original.type.split('/').pop();
+
+        descriptions.push(
+            originalFormat.toUpperCase()
+        );
+    }
+
+    if (media.versions?.instagram?.converted) {
+        descriptions.push('Instagram JPEG ready');
+    } else if (isInstagramReady(media)) {
+        descriptions.push('JPEG available');
+    }
+
+    return descriptions.join(' · ');
+}
+
+// ==========================================
 // MEDIA LIST
 // ==========================================
 
@@ -271,7 +319,8 @@ function renderMedia() {
         <div class="cp-media-item">
 
             <span>
-                ${esc(m.name)} (${esc(m.kind)})
+                ${esc(m.name)}
+                (${esc(getMediaDescription(m))})
             </span>
 
             <button
@@ -331,7 +380,11 @@ function openEditor(id = null) {
     $('#post-media').value = '';
 
     $('#post-dialog-title').textContent =
-        p ? 'Edit Post' : 'Create Post';
+        p
+            ? editable(p)
+                ? 'Edit Post'
+                : 'View Post'
+            : 'Create Post';
 
     renderMedia();
 
@@ -344,54 +397,19 @@ function openEditor(id = null) {
 // UPLOAD MEDIA
 // ==========================================
 
-async function uploadFiles() {
-    const files = [...$('#post-media').files];
-    const uploaded = [];
-
-    for (const file of files) {
-
-        if (!['image/', 'video/'].some(
-            prefix => file.type.startsWith(prefix)
-        )) {
-            throw new Error(
-                'Only image and video files are supported.'
-            );
-        }
-
-        if (file.size > 50 * 1024 * 1024) {
-            throw new Error(
-                `${file.name} is larger than 50 MB.`
-            );
-        }
-
-        const ext = (
-            file.name.split('.').pop() || 'bin'
-        )
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, '');
-
-        const path =
-            `${state.user.id}/${crypto.randomUUID()}.${ext}`;
-
-        const { error } = await supabase.storage
-            .from('social-media')
-            .upload(path, file, {
-                contentType: file.type,
-                upsert: false
-            });
-
-        if (error) throw error;
-
-        uploaded.push({
-            path,
-            name: file.name,
-            kind: file.type.startsWith('video/')
-                ? 'video'
-                : 'image'
-        });
+async function uploadFiles(platforms, files) {
+    if (!files.length) {
+        return [];
     }
 
-    return uploaded;
+    editorNotice(
+        'Preparing and uploading media...'
+    );
+
+    return await uploadMultipleMedia(
+        files,
+        platforms
+    );
 }
 
 // ==========================================
@@ -423,12 +441,18 @@ function editorNotice(message, error = false) {
         n.id = 'cp-editor-notice';
         n.setAttribute('role', 'status');
 
-        $('#post-form')
-            .querySelector('.cp-dialog-actions')
-            .before(n);
+        const actions = $('#post-form')
+            .querySelector('.cp-dialog-actions');
+
+        if (actions) {
+            actions.before(n);
+        } else {
+            $('#post-form').appendChild(n);
+        }
     }
 
     n.textContent = message;
+    n.classList.toggle('error', error);
 }
 
 // ==========================================
@@ -454,6 +478,8 @@ async function save(action) {
         );
     }
 
+    // Selected platforms
+
     const platforms = [
         ...f.querySelectorAll('[name=platform]:checked')
     ].map(x => x.value);
@@ -465,22 +491,33 @@ async function save(action) {
         );
     }
 
-    const files = [...$('#post-media').files];
+    // Selected files
 
-    const combined = [
-        ...state.media,
-        ...files.map(file => ({
-            kind: file.type.startsWith('image/')
-                ? 'image'
-                : 'video',
-            path: file.name,
-            mime: file.type
-        }))
-    ];
+    const files = [...$('#post-media').files];
 
     const live = action !== 'draft';
 
-    // Instagram publishing validation
+    let fileMetadata = [];
+
+    try {
+        fileMetadata = files.map(file =>
+            validateMedia(file)
+        );
+    } catch (error) {
+        return editorNotice(
+            error.message,
+            true
+        );
+    }
+
+    const combined = [
+        ...state.media,
+        ...fileMetadata
+    ];
+
+    // ======================================
+    // INSTAGRAM PUBLICATION VALIDATION
+    // ======================================
 
     if (
         live &&
@@ -488,37 +525,56 @@ async function save(action) {
             platforms.length !== 1 ||
             platforms[0] !== 'instagram' ||
             combined.length !== 1 ||
-            combined[0].kind !== 'image' ||
-            !/\.jpe?g$/i.test(combined[0].path || '') ||
-            (
-                files.length &&
-                files[0].type !== 'image/jpeg'
-            )
+            combined[0].kind !== 'image'
         )
     ) {
         return editorNotice(
-            'Publishing currently supports Instagram only, with one JPEG image.',
+            'Automatic publishing currently supports Instagram only, with one PNG, JPG, JPEG or WebP image.',
             true
         );
     }
 
-    // Check media ownership
+    // Existing media must already have
+    // a compatible Instagram version.
 
     if (
         live &&
         !files.length &&
-        !combined[0].path.startsWith(
-            `${old?.created_by || state.user.id}/`
-        )
+        !isInstagramReady(combined[0])
     ) {
         return editorNotice(
-            'Image ownership does not match the post.',
+            'This image does not have an Instagram-compatible version. Remove it and upload the original image again.',
             true
         );
     }
 
+    // ======================================
+    // MEDIA OWNERSHIP
+    // ======================================
+
     if (
         live &&
+        !files.length
+    ) {
+        const path = getInstagramPath(
+            combined[0]
+        );
+
+        const ownerId =
+            old?.created_by || state.user.id;
+
+        if (
+            !path.startsWith(`${ownerId}/`) ||
+            path.includes('..')
+        ) {
+            return editorNotice(
+                'Image ownership does not match the post.',
+                true
+            );
+        }
+    }
+
+    if (
         files.length &&
         old &&
         old.created_by !== state.user.id
@@ -529,7 +585,9 @@ async function save(action) {
         );
     }
 
-    // Scheduled publication time
+    // ======================================
+    // SCHEDULED PUBLICATION TIME
+    // ======================================
 
     let when = null;
 
@@ -555,7 +613,9 @@ async function save(action) {
         when = d.toISOString();
     }
 
-    // Confirm immediate publication
+    // ======================================
+    // CONFIRM IMMEDIATE PUBLICATION
+    // ======================================
 
     if (
         action === 'publish' &&
@@ -564,18 +624,25 @@ async function save(action) {
         return;
     }
 
-    // Prepare database payload
+    // ======================================
+    // PREPARE DATABASE PAYLOAD
+    // ======================================
 
     const payload = {
         title: f.elements.title.value.trim(),
+
         caption: f.elements.caption.value.trim(),
+
         platforms,
+
         link_url:
             f.elements.link_url.value.trim() || null,
+
         status:
             action === 'scheduled'
                 ? 'scheduled'
                 : 'draft',
+
         scheduled_at: when
     };
 
@@ -594,12 +661,71 @@ async function save(action) {
 
     try {
 
-        // Upload and combine media
+        // ==================================
+        // AUTOMATIC MEDIA PROCESSING
+        // ==================================
+
+        const uploaded = await uploadFiles(
+            platforms,
+            files
+        );
 
         const media = [
             ...state.media,
-            ...await uploadFiles()
+            ...uploaded
         ];
+
+        // ==================================
+        // INSTAGRAM COMPATIBILITY
+        // ==================================
+
+        if (live) {
+
+            if (
+                media.length !== 1 ||
+                !isInstagramReady(media[0])
+            ) {
+                throw new Error(
+                    'Unable to prepare an Instagram-compatible image.'
+                );
+            }
+
+            const instagramPath =
+                getInstagramPath(media[0]);
+
+            const ownerId =
+                old?.created_by || state.user.id;
+
+            if (
+                !instagramPath.startsWith(`${ownerId}/`) ||
+                instagramPath.includes('..')
+            ) {
+                throw new Error(
+                    'Invalid Instagram media ownership.'
+                );
+            }
+
+            // Preserve compatibility with the
+            // existing Instagram Publisher.
+
+            media[0] = {
+                ...media[0],
+                path: instagramPath
+            };
+
+            if (
+                action === 'scheduled' &&
+                new Date(when).getTime() <= Date.now()
+            ) {
+                throw new Error(
+                    'The selected publication time has passed. Choose a new time.'
+                );
+            }
+        }
+
+        // ==================================
+        // DATABASE MEDIA METADATA
+        // ==================================
 
         payload.media = media;
 
@@ -613,7 +739,11 @@ async function save(action) {
             payload.created_by = state.user.id;
         }
 
-        // Save post to Supabase
+        editorNotice('Saving post...');
+
+        // ==================================
+        // SAVE POST TO SUPABASE
+        // ==================================
 
         const result = id
             ? await supabase
@@ -742,7 +872,15 @@ async function save(action) {
 
         state.busy = false;
 
-        setEditorLocked(false);
+        const currentPost = state.posts.find(
+            p => p.id === f.elements.id.value
+        );
+
+        setEditorLocked(
+            currentPost
+                ? !editable(currentPost)
+                : false
+        );
     }
 }
 
@@ -765,31 +903,95 @@ async function removePost(id) {
         return;
     }
 
-    const { data, error } = await supabase
-        .from('social_posts')
-        .delete()
-        .eq('id', id)
-        .eq('status', p.status)
-        .eq('updated_at', p.updated_at)
-        .is('instagram_media_id', null)
-        .is('instagram_container_id', null)
-        .select('id');
+    state.busy = true;
 
-    if (error || !data?.length) {
+    try {
+
+        const { data, error } = await supabase
+            .from('social_posts')
+            .delete()
+            .eq('id', id)
+            .eq('status', p.status)
+            .eq('updated_at', p.updated_at)
+            .is('instagram_media_id', null)
+            .is('instagram_container_id', null)
+            .select('id');
+
+        if (error || !data?.length) {
+            throw new Error(
+                error?.message || 'Not permitted'
+            );
+        }
 
         notify(
-            `Delete failed: ${error?.message || 'Not permitted'}`,
+            'Post deleted. Uploaded media files remain in storage.'
+        );
+
+        await load();
+
+    } catch (error) {
+
+        notify(
+            `Delete failed: ${error.message}`,
             true
         );
 
-        return;
+    } finally {
+
+        state.busy = false;
     }
+}
 
-    notify(
-        'Post deleted. Uploaded media files remain in storage.'
-    );
+// ==========================================
+// FILE SELECTION VALIDATION
+// ==========================================
 
-    await load();
+function validateSelectedFiles() {
+    const input = $('#post-media');
+
+    const files = [...input.files];
+
+    try {
+
+        files.forEach(file => {
+            validateMedia(file);
+        });
+
+        if (files.length) {
+
+            const imageCount = files.filter(
+                file => file.type.startsWith('image/')
+            ).length;
+
+            const videoCount = files.filter(
+                file => file.type.startsWith('video/')
+            ).length;
+
+            let message =
+                `${files.length} file(s) selected.`;
+
+            if (imageCount) {
+                message +=
+                    ' Images will be prepared automatically for supported platforms.';
+            }
+
+            if (videoCount) {
+                message +=
+                    ' Automatic video publishing is not available yet.';
+            }
+
+            editorNotice(message);
+        }
+
+    } catch (error) {
+
+        input.value = '';
+
+        editorNotice(
+            error.message,
+            true
+        );
+    }
 }
 
 // ==========================================
@@ -861,6 +1063,18 @@ function bind() {
             e.preventDefault();
             save('scheduled');
         }
+    );
+
+    // Media input
+
+    $('#post-media').setAttribute(
+        'accept',
+        '.png,.jpg,.jpeg,.webp,.mp4,.mov,image/png,image/jpeg,image/webp,video/mp4,video/quicktime'
+    );
+
+    $('#post-media').addEventListener(
+        'change',
+        validateSelectedFiles
     );
 
     // Previous month
