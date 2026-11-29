@@ -1,0 +1,762 @@
+/* ==========================
+   PRODUCT EDITOR
+========================== */
+
+.product-editor-main {
+    padding-bottom: 3rem;
+}
+
+
+/* ==========================
+   PAGE HEADER
+========================== */
+
+.editor-page-header {
+    margin-bottom: 2rem;
+}
+
+.admin-breadcrumbs {
+    margin-bottom: 1.5rem;
+
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+
+    color: var(--admin-text-light);
+    font-size: 0.8rem;
+}
+
+.admin-breadcrumbs a:hover,
+.admin-breadcrumbs a:focus-visible {
+    color: var(--admin-primary);
+}
+
+.editor-page-header h1 {
+    margin-bottom: 0.65rem;
+
+    font-family: var(--admin-heading-font);
+    font-size: clamp(2.7rem, 4vw, 4rem);
+    font-weight: 500;
+    line-height: 1.05;
+}
+
+.editor-page-header > div > p:last-child {
+    color: var(--admin-text-light);
+}
+
+
+/* ==========================
+   TOPBAR STATUS
+========================== */
+
+.editor-save-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+
+    color: var(--admin-text-light);
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+
+.editor-save-status::before {
+    content: "✓";
+
+    width: 1.35rem;
+    height: 1.35rem;
+
+    display: grid;
+    place-items: center;
+
+    background-color: rgba(70, 170, 110, 0.14);
+    border-radius: 50%;
+
+    color: #2f8b53;
+    font-size: 0.7rem;
+}
+
+
+/* ==========================
+   PROGRESS CARD
+========================== */
+
+.editor-progress-card {
+    margin-bottom: 1.5rem;
+    padding: 1.75rem;
+
+    overflow-x: auto;
+
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-border-radius);
+}
+
+.editor-progress-list {
+    min-width: 850px;
+
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+
+    list-style: none;
+}
+
+.editor-progress-step {
+    position: relative;
+
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+
+    text-align: center;
+}
+
+.editor-progress-step:not(:last-child)::after {
+    content: "";
+
+    position: absolute;
+    top: 1rem;
+    left: calc(50% + 1.3rem);
+
+    width: calc(100% - 2.6rem);
+    height: 1px;
+
+    background-color: var(--admin-border);
+}
+
+.editor-progress-step span {
+    position: relative;
+    z-index: 2;
+
+    width: 2.15rem;
+    height: 2.15rem;
+
+    display: grid;
+    place-items: center;
+
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 50%;
+
+    color: var(--admin-text-light);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.editor-progress-step strong {
+    color: var(--admin-text-light);
+    font-size: 0.72rem;
+    font-weight: 500;
+}
+
+.editor-progress-step.active span,
+.editor-progress-step.completed span {
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+    color: #ffffff;
+}
+
+.editor-progress-step.active strong {
+    color: var(--admin-text);
+}
+
+.editor-progress-step.completed:not(:last-child)::after {
+    background-color: var(--admin-primary);
+}
+
+
+/* ==========================
+   EDITOR GRID
+========================== */
+
+.product-editor-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+    gap: 1.5rem;
+}
+
+
+/* ==========================
+   FORM CARD
+========================== */
+
+.editor-form-card,
+.editor-checklist-card {
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-border-radius);
+}
+
+.editor-form-card {
+    padding: 2rem;
+}
+
+.editor-form-heading {
+    margin-bottom: 2rem;
+}
+
+.editor-form-heading h2 {
+    margin-bottom: 0.75rem;
+
+    font-family: var(--admin-heading-font);
+    font-size: 2rem;
+    font-weight: 500;
+}
+
+.editor-form-heading > p:last-child {
+    max-width: 42rem;
+
+    color: var(--admin-text-light);
+}
+
+
+/* ==========================
+   PRODUCT TYPE CARDS
+========================== */
+
+.product-type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.product-type-card {
+    position: relative;
+
+    min-height: 16rem;
+    padding: 2rem 1.5rem;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 12px;
+
+    text-align: center;
+    cursor: pointer;
+
+    transition:
+        border-color var(--admin-transition),
+        box-shadow var(--admin-transition),
+        transform var(--admin-transition);
+}
+
+.product-type-card:hover {
+    border-color: var(--admin-primary);
+    transform: translateY(-3px);
+    box-shadow: 0 15px 35px rgba(45, 45, 45, 0.07);
+}
+
+.product-type-card.selected,
+.product-type-card:has(input:checked) {
+    border-color: var(--admin-primary);
+    box-shadow: 0 0 0 1px var(--admin-primary);
+}
+
+.product-type-card input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.product-type-check {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+
+    width: 1.55rem;
+    height: 1.55rem;
+
+    display: none;
+    place-items: center;
+
+    background-color: var(--admin-primary);
+    border-radius: 50%;
+
+    color: #ffffff;
+    font-size: 0.7rem;
+}
+
+.product-type-card:has(input:checked) .product-type-check {
+    display: grid;
+}
+
+.product-type-icon {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 1.25rem;
+
+    display: grid;
+    place-items: center;
+
+    background-color: var(--admin-background);
+    border-radius: 50%;
+
+    color: var(--admin-primary);
+    font-family: var(--admin-heading-font);
+    font-size: 1.75rem;
+}
+
+.product-type-card strong {
+    margin-bottom: 0.65rem;
+
+    font-size: 1rem;
+}
+
+.product-type-card p {
+    max-width: 15rem;
+
+    color: var(--admin-text-light);
+    font-size: 0.78rem;
+}
+
+
+/* ==========================
+   INFORMATION MESSAGE
+========================== */
+
+.editor-information-message {
+    margin-top: 2rem;
+    padding: 1rem 1.25rem;
+
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+
+    background-color: var(--admin-background);
+    border-radius: 10px;
+}
+
+.editor-information-message span {
+    width: 1.5rem;
+    height: 1.5rem;
+
+    display: grid;
+    flex: 0 0 1.5rem;
+    place-items: center;
+
+    border: 1px solid var(--admin-text-light);
+    border-radius: 50%;
+
+    color: var(--admin-text-light);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.editor-information-message p {
+    color: var(--admin-text-light);
+    font-size: 0.8rem;
+}
+
+
+/* ==========================
+   CHECKLIST
+========================== */
+
+.editor-checklist-card {
+    position: sticky;
+    top: 6.5rem;
+
+    padding: 1.75rem;
+}
+
+.editor-completion {
+    padding-bottom: 1.5rem;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+
+    border-bottom: 1px solid var(--admin-border);
+}
+
+.editor-completion > div:first-child {
+    display: grid;
+}
+
+.editor-completion strong {
+    color: var(--admin-primary);
+    font-family: var(--admin-heading-font);
+    font-size: 2rem;
+}
+
+.editor-completion span {
+    font-size: 0.8rem;
+}
+
+.editor-progress-ring {
+    width: 4.25rem;
+    height: 4.25rem;
+
+    display: grid;
+    place-items: center;
+
+    border-radius: 50%;
+
+    background:
+        conic-gradient(
+            var(--admin-primary) 0 11%,
+            var(--admin-background) 11% 100%
+        );
+}
+
+.editor-progress-ring span {
+    width: 3.2rem;
+    height: 3.2rem;
+
+    background-color: var(--admin-surface);
+    border-radius: 50%;
+}
+
+.editor-checklist {
+    padding: 1.5rem 0;
+
+    display: grid;
+    gap: 1rem;
+
+    border-bottom: 1px solid var(--admin-border);
+
+    list-style: none;
+}
+
+.editor-checklist li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    font-size: 0.8rem;
+}
+
+.editor-checklist li span {
+    width: 1.35rem;
+    height: 1.35rem;
+
+    display: grid;
+    flex: 0 0 1.35rem;
+    place-items: center;
+
+    border: 1px solid var(--admin-border);
+    border-radius: 50%;
+
+    font-size: 0.65rem;
+}
+
+.editor-checklist li.completed span {
+    background-color: #4aaa70;
+    border-color: #4aaa70;
+    color: #ffffff;
+}
+
+.editor-autosave-box {
+    padding-top: 1.5rem;
+}
+
+.editor-autosave-box strong {
+    display: block;
+    margin-bottom: 0.35rem;
+
+    color: #2f8b53;
+    font-size: 0.78rem;
+}
+
+.editor-autosave-box p {
+    color: var(--admin-text-light);
+    font-size: 0.7rem;
+}
+
+
+/* ==========================
+   ACTION BAR
+========================== */
+
+.editor-actions {
+    margin-top: 1.5rem;
+    padding: 1rem;
+
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1rem;
+
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-border-radius);
+}
+
+.editor-actions > :first-child {
+    justify-self: start;
+}
+
+.editor-actions > :nth-child(2) {
+    justify-self: center;
+}
+
+.editor-actions > :last-child {
+    justify-self: end;
+}
+
+/* ==========================
+   PRODUCT INFORMATION
+========================== */
+
+.wizard-form-section {
+    padding: 2rem 0;
+
+    border-top: 1px solid var(--admin-border);
+}
+
+.wizard-form-section:first-of-type {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.wizard-form-section:last-child {
+    padding-bottom: 0;
+}
+
+.wizard-form-section-heading {
+    margin-bottom: 1.5rem;
+}
+
+.wizard-form-section-heading h3 {
+    margin-bottom: 0.35rem;
+
+    font-family: var(--admin-heading-font);
+    font-size: 1.4rem;
+    font-weight: 500;
+}
+
+.wizard-form-section-heading p {
+    color: var(--admin-text-light);
+    font-size: 0.8rem;
+}
+
+.admin-label span {
+    color: var(--admin-danger);
+}
+
+.admin-field-help,
+.admin-field-meta {
+    color: var(--admin-text-light);
+    font-size: 0.72rem;
+}
+
+.admin-field-help {
+    display: block;
+    margin-top: 0.5rem;
+}
+
+.admin-field-meta {
+    margin-top: 0.5rem;
+
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.wizard-large-textarea {
+    min-height: 18rem;
+}
+
+.slug-field {
+    display: flex;
+    align-items: stretch;
+}
+
+.slug-field > span {
+    padding: 0.95rem 0 0.95rem 1rem;
+
+    display: flex;
+    align-items: center;
+
+    background-color: var(--admin-background);
+    border: 1px solid var(--admin-border);
+    border-right: 0;
+    border-radius: 10px 0 0 10px;
+
+    color: var(--admin-text-light);
+    font-size: 0.82rem;
+}
+
+.slug-field .admin-input {
+    border-radius: 0 10px 10px 0;
+}
+
+.admin-checkbox-card {
+    min-height: 100%;
+    padding: 1rem;
+
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+
+    cursor: pointer;
+
+    transition:
+        border-color var(--admin-transition),
+        background-color var(--admin-transition);
+}
+
+.admin-checkbox-card:hover,
+.admin-checkbox-card:has(input:checked) {
+    border-color: var(--admin-primary);
+}
+
+.admin-checkbox-card input {
+    position: absolute;
+    opacity: 0;
+}
+
+.admin-checkbox-control {
+    width: 1.2rem;
+    height: 1.2rem;
+
+    display: grid;
+    flex: 0 0 1.2rem;
+    place-items: center;
+
+    border: 1px solid var(--admin-border);
+    border-radius: 4px;
+}
+
+.admin-checkbox-card input:checked +
+.admin-checkbox-control {
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+.admin-checkbox-card input:checked +
+.admin-checkbox-control::before {
+    content: "✓";
+
+    color: #ffffff;
+    font-size: 0.7rem;
+}
+
+.admin-checkbox-card > span:last-child {
+    display: grid;
+}
+
+.admin-checkbox-card strong {
+    font-size: 0.82rem;
+}
+
+.admin-checkbox-card small {
+    margin-top: 0.25rem;
+
+    color: var(--admin-text-light);
+    font-size: 0.7rem;
+}
+
+.wizard-error-message {
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+
+    background-color: rgba(185, 80, 80, 0.09);
+    border: 1px solid rgba(185, 80, 80, 0.25);
+    border-radius: 10px;
+
+    color: var(--admin-danger);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+
+/* ==========================
+   PRODUCT IMAGES
+========================== */
+
+.wizard-image-item {
+    padding: 1rem;
+
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 1.25rem;
+
+    background-color: var(--admin-background);
+    border: 1px solid var(--admin-border);
+    border-radius: 12px;
+}
+
+.wizard-image-preview {
+    position: relative;
+    overflow: hidden;
+
+    width: 7rem;
+    height: 7rem;
+
+    background-color: var(--admin-surface);
+    border-radius: 9px;
+}
+
+.wizard-image-preview img {
+    width: 100%;
+    height: 100%;
+
+    display: block;
+
+    object-fit: cover;
+}
+
+
+/* ==========================
+   RESPONSIVE
+========================== */
+
+@media (max-width: 1100px) {
+    .product-editor-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .editor-checklist-card {
+        position: static;
+    }
+}
+
+@media (max-width: 850px) {
+    .product-type-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .product-type-card {
+        min-height: 13rem;
+    }
+}
+
+@media (max-width: 650px) {
+    .editor-form-card,
+    .editor-checklist-card {
+        padding: 1.35rem;
+    }
+
+    .editor-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .editor-actions > * {
+        width: 100%;
+        justify-self: stretch !important;
+    }
+
+    .slug-field {
+    display: grid;
+}
+
+.slug-field > span {
+    border-right: 1px solid var(--admin-border);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+}
+
+.slug-field .admin-input {
+    border-radius: 0 0 10px 10px;
+}
+}

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta 
+           charset="UTF-8">
+        <meta 
+           name="viewport" 
+           content="width=device-width, initial-scale=1.0">
+        <title>
+            Products | MoreThanOne Platform
+        </title>
+        <link
+           rel="preconnect" 
+           href="https://fonts.googleapis.com">
+        <link 
+           rel="preconnect"
+           href="https://gonts.gstatic.com"
+           crossorigin>
+        <link 
+           rel="stylesheet"
+           href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Poppins:wght@300;400;500;600&display=swap">
+        <link
+           rel="stylesheet"
+           href="../css/admin.css">   
+    </head>
+    <body>
+        <div class="admin-layout">
+            <aside class="admin-sidebar">
+                <div class="admin-brand">
+                    <a href="dashboard.html">
+                        MoreThanOneDesign
+                    </a>
+                    <span>
+                        Platform
+                    </span>
+                </div>
+                <nav 
+                   class="admin-navigation"
+                   aria-label="Admin navigation">
+                </nav>
+                <div class="admin-user">
+                    <div class="admin-avatar">
+                        C
+                    </div>
+                    <div>
+                        <strong>
+                            Chelsea
+                        </strong>
+                        <span>
+                            Owner
+                        </span>
+                    </div>
+                </div>
+            </aside>
+            <div class="admin-content">
+                <header class="admin-topbar">
+                    <button class="admin-menu-button" type="button" aria-label="Open navigation">☰</button>
+                    <label class="admin-search">
+                        <span class="visually-hidden">
+                            Search products
+                        </span>
+                        <input type="search" placeholder="Search products...">
+                    </label>
+                    <div class="admin-topbar-actions">
+                        <a href="product-editor.html" class="admin-topbar-primary"> + New product</a>
+                        <button type="button" aria-label="Notifications">Notifications</button>
+                    </div>
+                </header>
+                <main class="admin-main">
+                    <section class="admin-page-header">
+                        <div>
+                            <p class="admin-eyebrow">
+                                CATALOG
+                            </p>
+                            <h1>
+                                Products
+                            </h1>
+                            <p>
+                                Create, edit and publish products without changing any code.
+                            </p>
+                        </div>
+                        <a href="product-editor.html" class="admin-primary-button">
+                            Create new product
+                        </a>
+                    </section>
+                    <section class="admin-toolbar">
+                        <div class="admin-filter-tabs">
+
+    <button type="button" class="active">
+        All
+        <span data-count-all>0</span>
+    </button>
+
+    <button type="button">
+        Published
+        <span data-count-published>0</span>
+    </button>
+
+    <button type="button">
+        Drafts
+        <span data-count-drafts>0</span>
+    </button>
+
+    <button type="button">
+        Review
+        <span data-count-review>0</span>
+    </button>
+
+    <button type="button">
+        Archived
+        <span data-count-archived>0</span>
+    </button>
+
+</div>
+                        <div class="admin-toolbar-actions">
+                            <select aria-label="Filter products by category">
+                                <option>
+                                    All categories
+                                </option>
+                                <option>
+                                    Website templates
+                                </option>
+                                <option>
+                                    Branding
+                                </option>
+                                <option>
+                                    Digital products
+                                </option>
+                            </select>
+                            <select aria-label="Sort products">
+                                <option>
+                                    Last updated
+                                </option>
+                                <option>
+                                    Product name
+                                </option>
+                                <option>
+                                    Price: low to high
+                                </option>
+                                <option>
+                                    Price: high to low
+                                </option>
+                            </select>
+                        </div>
+                    </section>
+                    <section class="admin-table-card">
+                        <div class="admin-table-wrapper">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>
+                                            <input type="checkbox" aria-label="Select all products">
+                                        </th>
+                                        <th>
+                                            Product
+                                        </th>
+                                        <th>
+                                            Category
+                                        </th>
+                                        <th>
+                                            Price
+                                        </th>
+                                        <th>
+                                            Status
+                                        </th>
+                                        <th>
+                                            Updated
+                                        </th>
+                                        <th>
+                                            Actions
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody data-products-list>
+                                    <tr class="admin-table-row">
+                                        <td colspan="7">
+                                            <div class="admin-table-empty-state">
+                                                <span class="admin-empty-icon">+</span>
+                                                <h2>
+                                                    Create your first product
+                                                </h2>
+                                                <p>
+                                                    Add a title, images, price and digital download without writing code
+                                                </p>
+                                                <a href="product-editor.html" class="admin-primary-button">Create product</a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <section class="admin-help-panel">
+                        <div>
+                            <p class="admin-eyebrow">
+                                PRODUCT MANAGEMENT
+                            </p>
+                            <h2>
+                                Everything in one place
+                            </h2>
+                            <p>
+                                Products can later be duplicated, archived, assigned to categories and published directly to the website.
+                            </p>
+                        </div>
+                        <div class="admin-help-links">
+                            <a href="categories.html">
+                                Manage categories
+                            </a>
+                            <a href="categories.html">
+                                Manage tags
+                            </a>
+                            <a href="#">
+                                Open digital files
+                            </a>
+                        </div>
+                    </section>
+                </main>
+            </div>
+        </div>
+        <script type="module" src="../js/products.js"></script>
+        <script src="../js/admin-navigation.js" defer></script>
+    </body>
+</html>

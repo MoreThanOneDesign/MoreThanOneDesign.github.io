@@ -28,67 +28,32 @@
                 <nav 
                    class="admin-navigation"
                    aria-label="Admin navigation">
-                <a 
-                   href="dashboard.html"
-                   class="admin-nav-link active">
-                Dashboard
-                </a>
-                <a href="#">
-                    Website
-                </a>
-                <a href="products.html">
-                    Products
-                </a>
-                <a href="#">
-                    Orders
-                </a>
-                <a href="#">
-                    Customers
-                </a>
-                <a href="#">
-                    Media Library
-                </a>
-                <a href="#">
-                    Digital Files
-                </a>
-                <a href="#">
-                    Services
-                </a>
-                <a href="projects.html">
-                    Projects
-                </a>
-                <a href="#">
-                    Content Planner
-                </a>
-                <a href="#">
-                    Newsletter
-                </a>
-                <a href="#">
-                    Academy
-                </a>
-                <a href="#">
-                    Analytics
-                </a>
-                <a href="users.html">
-                    Users
-                </a>
-                <a href="#">
-                    Settings
-                </a>
                 </nav>
                 <div class="admin-user">
-                    <div class="admin-avatar">
-                        C
-                    </div> 
-                    <div>
-                        <strong>
-                            Chelsea
-                        </strong>
-                        <span>
-                            Owner
-                        </span>
-                    </div>
-                </div>
+    <div class="admin-avatar">
+        C
+    </div>
+
+    <div class="admin-user-details">
+        <strong data-current-user-name>
+            User
+        </strong>
+
+        <span data-current-user-role>
+            Role
+        </span>
+    </div>
+
+    <button
+        type="button"
+        class="admin-logout-button"
+        data-logout
+        aria-label="Log out"
+        title="Log out"
+    >
+        Log out
+    </button>
+</div>
             </aside>
             <div class="admin-content">
                 <header class="admin-topbar">
@@ -150,12 +115,10 @@
                             <span>
                                 Products
                             </span>
-                            <strong>
-                                0
-                            </strong>
-                            <small>
-                                Create your first product
-                            </small>
+                            <strong data-dashboard-products>0</strong>
+                            <p data-dashboard-products-text>
+    Create your first product
+</p>
                         </article>
                         <article class="statistic-card">
                             <span>
@@ -277,5 +240,10 @@
                 </main>
             </div>
         </div>
+        <script
+    type="module"
+    src="../js/dashboard.js"
+></script>
+        <script src="../js/admin-navigation.js" defer></script>
     </body>
 </html>

@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>
+        Create Product | MoreThanOne Platform
+    </title>
+
+    <link
+        rel="preconnect"
+        href="https://fonts.googleapis.com">
+
+    <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Poppins:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+
+    <link
+        rel="stylesheet"
+        href="../css/admin.css">
+
+    <link
+        rel="stylesheet"
+        href="../css/product-editor.css">
+
+</head>
+
+
+<body>
+
+    <div class="admin-layout">
+
+
+        <!-- ==========================================
+             SIDEBAR
+        =========================================== -->
+
+        <aside class="admin-sidebar">
+
+            <div class="admin-brand">
+
+                <a href="dashboard.html">
+                    MoreThanOneDesign
+                </a>
+
+                <span>
+                    Platform
+                </span>
+
+            </div>
+
+
+            <nav
+                class="admin-navigation"
+                aria-label="Admin navigation">
+
+                <a href="dashboard.html">
+                    Dashboard
+                </a>
+
+                <a href="#">
+                    Website
+                </a>
+
+                <a
+                    href="products.html"
+                    class="active">
+
+                    Products
+
+                </a>
+
+                <a href="categories.html">
+                    Categories
+                </a>
+
+                <a href="#">
+                    Orders
+                </a>
+
+                <a href="#">
+                    Customers
+                </a>
+
+                <a href="discounts.html">
+                    Discounts
+                </a>
+
+                <a href="#">
+                    Media Library
+                </a>
+
+                <a href="#">
+                    Digital Files
+                </a>
+
+                <a href="#">
+                    Services
+                </a>
+
+                <a href="projects.html">
+                    Projects
+                </a>
+
+                <a href="#">
+                    Content Planner
+                </a>
+
+                <a href="#">
+                    Newsletters
+                </a>
+
+                <a href="#">
+                    Academy
+                </a>
+
+                <a href="#">
+                    Analytics
+                </a>
+
+                <a href="users.html">
+                    Users
+                </a>
+
+                <a href="#">
+                    Settings
+                </a>
+
+            </nav>
+
+
+            <div class="admin-user">
+
+                <div class="admin-avatar">
+                    C
+                </div>
+
+                <div>
+
+                    <strong>
+                        Chelsea
+                    </strong>
+
+                    <span>
+                        Owner
+                    </span>
+
+                </div>
+
+            </div>
+
+        </aside>
+
+
+        <!-- ==========================================
+             PAGE CONTENT
+        =========================================== -->
+
+        <div class="admin-content">
+
+
+            <!-- ======================================
+                 TOPBAR
+            ======================================= -->
+
+            <header class="admin-topbar">
+
+                <button
+                    class="admin-menu-button"
+                    type="button"
+                    aria-label="Open navigation"
+                    aria-expanded="false">
+
+                    ☰
+
+                </button>
+
+
+                <label class="admin-search">
+
+                    <span class="visually-hidden">
+                        Search the platform
+                    </span>
+
+                    <input
+                        type="search"
+                        placeholder="Search everything...">
+
+                </label>
+
+
+                <div class="admin-topbar-actions">
+
+                    <span
+                        class="editor-save-status"
+                        data-saved-status>
+
+                        Autosaved
+
+                    </span>
+
+
+                    <button type="button">
+                        Draft
+                    </button>
+
+
+                    <button
+                        type="button"
+                        aria-label="Notifications">
+
+                        Notifications
+
+                    </button>
+
+                </div>
+
+            </header>
+
+
+            <!-- ======================================
+                 MAIN
+            ======================================= -->
+
+            <main class="admin-main product-editor-main">
+
+
+                <!-- ==================================
+                     PAGE HEADER
+                =================================== -->
+
+                <section class="editor-page-header">
+
+                    <div>
+
+                        <nav
+                            class="admin-breadcrumbs"
+                            aria-label="Breadcrumb">
+
+                            <a href="products.html">
+                                Products
+                            </a>
+
+                            <span>
+                                /
+                            </span>
+
+                            <span>
+                                Create Product
+                            </span>
+
+                        </nav>
+
+
+                        <p class="admin-eyebrow">
+                            PRODUCT WIZARD
+                        </p>
+
+
+                        <h1>
+                            Create Product
+                        </h1>
+
+
+                        <p>
+                            Complete each step to create and
+                            publish a new product.
+                        </p>
+
+                    </div>
+
+                </section>
+
+
+                <!-- ==================================
+                     HORIZONTAL PROGRESS
+                =================================== -->
+
+                <section class="editor-progress-card">
+
+                    <ol class="editor-progress-list">
+
+
+                        <li
+                            class="editor-progress-step active"
+                            data-wizard-step="1">
+
+                            <span>
+                                1
+                            </span>
+
+                            <strong>
+                                Product Type
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="2">
+
+                            <span>
+                                2
+                            </span>
+
+                            <strong>
+                                Information
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="3">
+
+                            <span>
+                                3
+                            </span>
+
+                            <strong>
+                                Images
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="4">
+
+                            <span>
+                                4
+                            </span>
+
+                            <strong>
+                                Files
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="5">
+
+                            <span>
+                                5
+                            </span>
+
+                            <strong>
+                                Pricing
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="6">
+
+                            <span>
+                                6
+                            </span>
+
+                            <strong>
+                                Organization
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="7">
+
+                            <span>
+                                7
+                            </span>
+
+                            <strong>
+                                SEO
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="8">
+
+                            <span>
+                                8
+                            </span>
+
+                            <strong>
+                                Preview
+                            </strong>
+
+                        </li>
+
+
+                        <li
+                            class="editor-progress-step"
+                            data-wizard-step="9">
+
+                            <span>
+                                9
+                            </span>
+
+                            <strong>
+                                Publish
+                            </strong>
+
+                        </li>
+
+
+                    </ol>
+
+                </section>
+
+
+                <!-- ==================================
+                     EDITOR GRID
+                =================================== -->
+
+                <section class="product-editor-grid">
+
+
+                    <!-- ==============================
+                         WIZARD CONTENT
+                    =============================== -->
+
+                    <article
+                        class="editor-form-card"
+                        id="wizard-content">
+
+                        <!--
+                            JavaScript renders the
+                            current wizard step here.
+                        -->
+
+                    </article>
+
+
+                    <!-- ==============================
+                         PRODUCT CHECKLIST
+                    =============================== -->
+
+                    <aside class="editor-checklist-card">
+
+
+                        <p class="admin-eyebrow">
+                            PRODUCT CHECKLIST
+                        </p>
+
+
+                        <!-- COMPLETION -->
+
+                        <div class="editor-completion">
+
+                            <div>
+
+                                <strong
+                                    data-completion-percentage>
+
+                                    11%
+
+                                </strong>
+
+                                <span>
+                                    Complete
+                                </span>
+
+                            </div>
+
+
+                            <div
+                                class="editor-progress-ring"
+                                data-completion-ring
+                                aria-label="11 percent complete">
+
+                                <span></span>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- CHECKLIST ITEMS -->
+
+                        <ul class="editor-checklist">
+
+
+                            <li
+                                class="completed"
+                                data-checklist-step="1">
+
+                                <span>✓</span>
+
+                                Product Type
+
+                            </li>
+
+
+                            <li data-checklist-step="2">
+
+                                <span></span>
+
+                                Product Information
+
+                            </li>
+
+
+                            <li data-checklist-step="3">
+
+                                <span></span>
+
+                                Images
+
+                            </li>
+
+
+                            <li data-checklist-step="4">
+
+                                <span></span>
+
+                                Files
+
+                            </li>
+
+
+                            <li data-checklist-step="5">
+
+                                <span></span>
+
+                                Pricing
+
+                            </li>
+
+
+                            <li data-checklist-step="6">
+
+                                <span></span>
+
+                                Organization
+
+                            </li>
+
+
+                            <li data-checklist-step="7">
+
+                                <span></span>
+
+                                SEO
+
+                            </li>
+
+
+                            <li data-checklist-step="8">
+
+                                <span></span>
+
+                                Preview
+
+                            </li>
+
+
+                            <li data-checklist-step="9">
+
+                                <span></span>
+
+                                Publish
+
+                            </li>
+
+
+                        </ul>
+
+
+                        <!-- AUTOSAVE -->
+
+                        <div class="editor-autosave-box">
+
+                            <strong>
+                                Autosave is on
+                            </strong>
+
+                            <p>
+                                Your changes are saved
+                                automatically.
+                            </p>
+
+                        </div>
+
+
+                    </aside>
+
+                </section>
+
+
+                <!-- ==================================
+                     BOTTOM ACTIONS
+                =================================== -->
+
+                <footer class="editor-actions">
+
+
+                    <button
+                        type="button"
+                        id="wizard-previous-button"
+                        class="admin-button admin-button-secondary"
+                        disabled>
+
+                        ← Previous
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        id="wizard-save-button"
+                        class="admin-button admin-button-secondary">
+
+                        Save Draft
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        id="wizard-next-button"
+                        class="admin-button admin-button-primary">
+
+                        Next Step →
+
+                    </button>
+
+
+                </footer>
+
+
+            </main>
+
+        </div>
+
+    </div>
+
+
+    <!-- ==========================================
+         JAVASCRIPT
+    =========================================== -->
+
+    <script src="../js/ui.js"></script>
+
+    <script
+        type="module"
+        src="../js/product-editor.js">
+    </script>
+
+
+</body>
+
+</html>

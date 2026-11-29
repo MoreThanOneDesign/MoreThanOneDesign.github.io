@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Login | MoreThanOne Platform</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --background: #f7f7f5;
+            --surface: #ffffff;
+            --text: #171717;
+            --muted: #747474;
+            --border: #e5e5e2;
+            --accent: #171717;
+            --danger: #b42318;
+            --danger-background: #fef3f2;
+            --success: #067647;
+            --success-background: #ecfdf3;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: Inter, Arial, Helvetica, sans-serif;
+            background: var(--background);
+            color: var(--text);
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        .login-page {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .login-brand {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 48px;
+            overflow: hidden;
+            background: #171717;
+            color: #ffffff;
+        }
+
+        .login-brand::before {
+            content: "";
+            position: absolute;
+            width: 460px;
+            height: 460px;
+            right: -180px;
+            bottom: -180px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 50%;
+        }
+
+        .login-brand::after {
+            content: "";
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            right: -100px;
+            bottom: -100px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 50%;
+        }
+
+        .brand-name {
+            position: relative;
+            z-index: 1;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+        }
+
+        .brand-content {
+            position: relative;
+            z-index: 1;
+            max-width: 540px;
+        }
+
+        .brand-eyebrow {
+            margin-bottom: 18px;
+            color: rgba(255, 255, 255, 0.58);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .brand-title {
+            max-width: 500px;
+            font-size: clamp(42px, 5vw, 72px);
+            line-height: 0.98;
+            letter-spacing: -0.055em;
+        }
+
+        .brand-description {
+            max-width: 440px;
+            margin-top: 24px;
+            color: rgba(255, 255, 255, 0.65);
+            font-size: 15px;
+            line-height: 1.7;
+        }
+
+        .brand-footer {
+            position: relative;
+            z-index: 1;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 12px;
+        }
+
+        .login-panel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 32px;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .login-heading {
+            margin-bottom: 36px;
+        }
+
+        .login-heading h1 {
+            margin-bottom: 10px;
+            font-size: 32px;
+            line-height: 1.15;
+            letter-spacing: -0.04em;
+        }
+
+        .login-heading p {
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-label {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .form-input {
+            width: 100%;
+            height: 48px;
+            padding: 0 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            outline: none;
+            background: var(--surface);
+            color: var(--text);
+            transition:
+                border-color 0.2s ease,
+                box-shadow 0.2s ease;
+        }
+
+        .form-input::placeholder {
+            color: #aaa;
+        }
+
+        .form-input:focus {
+            border-color: #9a9a9a;
+            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04);
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .password-wrapper .form-input {
+            padding-right: 72px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 14px;
+            transform: translateY(-50%);
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .password-toggle:hover {
+            color: var(--text);
+        }
+
+        .login-message {
+            display: none;
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .login-message.is-visible {
+            display: block;
+        }
+
+        .login-message.is-error {
+            background: var(--danger-background);
+            color: var(--danger);
+        }
+
+        .login-message.is-success {
+            background: var(--success-background);
+            color: var(--success);
+        }
+
+        .login-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 50px;
+            margin-top: 4px;
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+            cursor: pointer;
+            transition:
+                opacity 0.2s ease,
+                transform 0.2s ease;
+        }
+
+        .login-button:hover {
+            opacity: 0.9;
+        }
+
+        .login-button:active {
+            transform: translateY(1px);
+        }
+
+        .login-button:disabled {
+            cursor: wait;
+            opacity: 0.6;
+        }
+
+        .login-security {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-top: 28px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .security-icon {
+            flex: 0 0 auto;
+            width: 20px;
+            height: 20px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            color: var(--text);
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        @media (max-width: 900px) {
+            .login-page {
+                grid-template-columns: 1fr;
+            }
+
+            .login-brand {
+                min-height: 300px;
+                padding: 32px;
+            }
+
+            .brand-title {
+                font-size: 44px;
+            }
+
+            .brand-description {
+                margin-top: 18px;
+            }
+
+            .brand-footer {
+                display: none;
+            }
+
+            .login-panel {
+                padding: 56px 24px;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .login-brand {
+                min-height: 240px;
+                padding: 24px;
+            }
+
+            .brand-title {
+                font-size: 36px;
+            }
+
+            .brand-description {
+                display: none;
+            }
+
+            .login-panel {
+                align-items: flex-start;
+                padding: 40px 20px;
+            }
+
+            .login-heading h1 {
+                font-size: 28px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="login-page">
+
+        <section class="login-brand">
+
+            <div class="brand-name">
+                MoreThanOne Platform
+            </div>
+
+            <div class="brand-content">
+                <p class="brand-eyebrow">
+                    Administration
+                </p>
+
+                <h2 class="brand-title">
+                    Everything in one place.
+                </h2>
+
+                <p class="brand-description">
+                    Manage products, content, customers and the
+                    MoreThanOneDesign website from one central platform.
+                </p>
+            </div>
+
+            <div class="brand-footer">
+                MoreThanOneDesign
+            </div>
+
+        </section>
+
+
+        <section class="login-panel">
+
+            <div class="login-container">
+
+                <div class="login-heading">
+                    <h1>Welcome back</h1>
+
+                    <p>
+                        Sign in with your MoreThanOne Platform account.
+                    </p>
+                </div>
+
+
+                <form
+                    class="login-form"
+                    id="login-form"
+                    novalidate
+                >
+
+                    <div class="form-group">
+                        <label
+                            class="form-label"
+                            for="login-email"
+                        >
+                            Email address
+                        </label>
+
+                        <input
+                            class="form-input"
+                            id="login-email"
+                            name="email"
+                            type="email"
+                            autocomplete="email"
+                            placeholder="name@example.com"
+                            required
+                        >
+                    </div>
+
+
+                    <div class="form-group">
+                        <label
+                            class="form-label"
+                            for="login-password"
+                        >
+                            Password
+                        </label>
+
+                        <div class="password-wrapper">
+
+                            <input
+                                class="form-input"
+                                id="login-password"
+                                name="password"
+                                type="password"
+                                autocomplete="current-password"
+                                placeholder="Enter your password"
+                                required
+                            >
+
+                            <button
+                                class="password-toggle"
+                                id="password-toggle"
+                                type="button"
+                                aria-label="Show password"
+                            >
+                                Show
+                            </button>
+
+                        </div>
+                    </div>
+
+
+                    <div
+                        class="login-message"
+                        id="login-message"
+                        role="alert"
+                        aria-live="polite"
+                    ></div>
+
+
+                    <button
+                        class="login-button"
+                        id="login-button"
+                        type="submit"
+                    >
+                        Sign in
+                    </button>
+
+                </form>
+
+
+                <div class="login-security">
+                    <span
+                        class="security-icon"
+                        aria-hidden="true"
+                    >
+                        ✓
+                    </span>
+
+                    <p>
+                        Access to this platform is restricted to
+                        authorized MoreThanOneDesign accounts.
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <script
+        type="module"
+        src="../js/login.js"
+    ></script>
+
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Content Planner | MoreThanOneDesign</title>
+    <link rel="stylesheet" href="../css/admin.css">
+    <link rel="stylesheet" href="../css/content-planner.css">
+</head>
+
+<body>
+    <div class="admin-layout">
+        <aside class="admin-sidebar">
+            <div class="admin-brand"><a href="dashboard.html">MoreThanOneDesign</a><span>Platform</span></div>
+            <nav class="admin-navigation" aria-label="Admin navigation"><a href="dashboard.html">Dashboard</a><a
+                    href="products.html">Products</a><a href="categories.html">Categories &amp; Collections</a><a
+                    href="projects.html">Projects</a><a href="content-planner.html" class="active">Content Planner</a>
+            </nav>
+            <div class="admin-user">
+                <div class="admin-avatar">M</div>
+                <div><strong>MoreThanOneDesign</strong><span>Team</span></div>
+            </div>
+        </aside>
+        <div class="admin-content">
+            <header class="admin-topbar"><button id="planner-menu-toggle" class="admin-menu-button" type="button"
+                    aria-label="Toggle navigation">☰</button>
+                <div class="cp-top-title">Social Media Management</div>
+                <div class="admin-topbar-actions"><button class="cp-primary" id="new-post-top" type="button">+ Create
+                        Post</button></div>
+            </header>
+            <main class="admin-main cp-main">
+                <div class="cp-heading">
+                    <div>
+                        <p class="admin-eyebrow">MARKETING</p>
+                        <h1>Content Planner</h1>
+                        <p>Plan posts for Instagram, Facebook, Pinterest and TikTok.</p>
+                    </div><button class="cp-primary" id="new-post" type="button">+ Create Post</button>
+                </div>
+                <div class="cp-stats" id="cp-stats"></div>
+                <div class="cp-notice" id="cp-notice" role="status" hidden></div>
+                <div class="cp-toolbar">
+                    <div class="cp-tabs" role="group" aria-label="View"><button type="button" data-view="calendar"
+                            class="selected">Calendar</button><button type="button" data-view="list">All Posts</button>
+                    </div>
+                    <div class="cp-month"><button type="button" id="prev-month"
+                            aria-label="Previous month">‹</button><strong id="month-title"></strong><button
+                            type="button" id="next-month" aria-label="Next month">›</button><button type="button"
+                            id="today-month">Today</button></div>
+                </div>
+                <div id="calendar-view">
+                    <div class="cp-weekdays">
+                        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                    </div>
+                    <div id="cp-calendar" class="cp-calendar"></div>
+                </div>
+                <div id="list-view" hidden>
+                    <div class="cp-list-tools"><label>Filter <select id="post-filter">
+                                <option value="all">All posts</option>
+                                <option value="draft">Draft</option>
+                                
+<option value="scheduled">Scheduled</option>
+<option value="publishing">Publishing</option>
+
+                                <option value="published">Published</option>
+                                <option value="failed">Failed</option>
+                            </select></label></div>
+                    <div id="cp-post-list" class="cp-post-list"></div>
+                </div>
+                
+<p class="cp-footnote">
+  Automatic publishing is available for single-image Instagram posts.
+  Facebook, Pinterest and TikTok integrations are coming soon.
+</p>
+
+            </main>
+        </div>
+    </div>
+    <dialog id="post-dialog" class="cp-dialog">
+        <form id="post-form" class="cp-form">
+            <div class="cp-dialog-head">
+                <div>
+                    <p class="admin-eyebrow">CONTENT EDITOR</p>
+                    <h2 id="post-dialog-title">Create Post</h2>
+                </div><button type="button" id="close-post" aria-label="Close">✕</button>
+            </div><input type="hidden" name="id"><label>Internal post title <input name="title" required maxlength="140"
+                    placeholder="e.g. New wedding planner launch"></label><label>Caption <textarea name="caption"
+                    rows="5" placeholder="Write your social media caption…"></textarea></label>
+            <fieldset>
+                <legend>Platforms</legend>
+                <div class="cp-platforms"><label><input type="checkbox" name="platform" value="instagram">
+                        Instagram</label><label><input type="checkbox" name="platform" value="facebook">
+                        Facebook</label><label><input type="checkbox" name="platform" value="pinterest">
+                        Pinterest</label><label><input type="checkbox" name="platform" value="tiktok"> TikTok</label>
+                </div>
+            </fieldset><label>Website / destination link <input type="url" name="link_url"
+                    placeholder="https://morethanonedesign.com/..."></label><label>Photos or videos <input type="file"
+                    id="post-media" accept="image/*,video/*" multiple><small>Uploads are stored in a private Supabase
+                    bucket. Maximum 50 MB per file in this first version.</small></label>
+            <div id="media-list" class="cp-media-list"></div>
+            <div class="cp-two"><label>Publication date <input name="publish_date"
+                        type="date"></label><label>Publication time <input name="publish_time" type="time"></label>
+            </div>
+            <p class="cp-hint">Times use your computer's local time. Select a future time to schedule a post.</p>
+            <div class="cp-dialog-actions"><button type="button" id="cancel-post">Cancel</button><button type="button"
+                    id="save-draft">Save Draft</button>
+                
+<button type="button" id="publish-now">
+  Publish Now
+</button>
+
+<button class="cp-primary" type="submit" id="schedule-post">
+  Schedule Post
+</button>
+</div>
+        </form>
+    </dialog>
+    <script src="../js/admin-navigation.js" defer></script>
+    <script type="module" src="../js/content-planner.js"></script>
+</body>
+
+</html>

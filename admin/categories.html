@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Product Organization | MoreThanOne Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Poppins:wght@300;400;500;600&display=swap">
+    <link rel="stylesheet" href="../css/admin.css">
+    <link rel="stylesheet" href="../css/organization.css">
+</head>
+
+<body>
+    <div class="admin-layout">
+        <aside class="admin-sidebar">
+            <div class="admin-brand"><a href="dashboard.html">MoreThanOneDesign</a><span>Platform</span></div>
+            <nav class="admin-navigation" aria-label="Admin navigation"><a href="dashboard.html">Dashboard</a><a
+                    href="products.html">Products</a><a href="categories.html" class="active">Categories &
+                    Collections</a><a href="projects.html">Projects</a></nav>
+            <div class="admin-user">
+                <div class="admin-avatar">M</div>
+                <div><strong>MoreThanOneDesign</strong><span>Team workspace</span></div>
+            </div>
+        </aside>
+        <div class="admin-content">
+            <header class="admin-topbar"><button class="admin-menu-button" id="menu-toggle"
+                    aria-label="Open navigation">☰</button>
+                <div class="admin-search"><input id="global-search" type="search"
+                        placeholder="Search categories, collections and tags…" aria-label="Search organization"></div>
+                <div class="admin-topbar-actions"><a class="admin-topbar-primary" href="products.html">View products</a>
+                </div>
+            </header>
+            <main class="admin-main">
+                <section class="admin-page-header">
+                    <div>
+                        <p class="admin-eyebrow">CATALOG MANAGEMENT</p>
+                        <h1>Product Organization</h1>
+                        <p>Create and manage categories, collections and tags in one place.</p>
+                    </div>
+                </section>
+                <div class="org-stats">
+                    <div><span>Categories</span><strong id="count-categories">—</strong></div>
+                    <div><span>Collections</span><strong id="count-collections">—</strong></div>
+                    <div><span>Tags</span><strong id="count-tags">—</strong></div>
+                </div>
+                <p id="org-notice" role="status" class="org-notice" hidden></p>
+                <div id="org-sections"></div>
+            </main>
+        </div>
+    </div>
+    <dialog id="org-dialog" class="org-dialog">
+        <form id="org-form">
+            <div class="org-dialog-heading">
+                <div>
+                    <p class="admin-eyebrow" id="form-kind"></p>
+                    <h2 id="form-heading">Add item</h2>
+                </div><button type="button" class="org-close" id="close-dialog" aria-label="Close">×</button>
+            </div><input type="hidden" name="record_id"><label class="admin-label" for="org-name">Name *</label><input
+                class="admin-input" id="org-name" name="name" maxlength="120" required><label class="admin-label"
+                for="org-slug">URL slug *</label><input class="admin-input" id="org-slug" name="slug" maxlength="140"
+                pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required><label class="admin-label"
+                for="org-description">Description</label><textarea class="admin-textarea" id="org-description"
+                name="description" maxlength="2000" rows="3"></textarea>
+            <div id="category-fields"><label class="admin-label" for="org-parent">Parent category</label><select
+                    class="admin-select" name="parent_id" id="org-parent">
+                    <option value="">None (main category)</option>
+                </select></div>
+            <div id="collection-fields"><label class="admin-label" for="org-collection-type">Collection
+                    type</label><select class="admin-select" name="collection_type" id="org-collection-type">
+                    <option value="manual">Manual</option>
+                    <option value="automatic">Automatic (rules to be configured later)</option>
+                </select></div><label class="admin-label" for="org-image">Image URL (optional)</label><input
+                class="admin-input" id="org-image" name="image_url" type="url" placeholder="https://..."><label
+                class="admin-label" for="org-seo-title">SEO title (optional)</label><input class="admin-input"
+                id="org-seo-title" name="seo_title" maxlength="180"><label class="admin-label"
+                for="org-seo-description">SEO description (optional)</label><textarea class="admin-textarea"
+                id="org-seo-description" name="seo_description" rows="2" maxlength="320"></textarea><label
+                class="org-check"><input type="checkbox" name="is_active" checked> Active</label>
+            <div class="org-dialog-actions"><button type="button" class="org-secondary"
+                    id="cancel-dialog">Cancel</button><button class="admin-primary-button" type="submit"
+                    id="save-item">Save</button></div>
+        </form>
+    </dialog>
+    <script type="module" src="../js/organization-manager.js"></script>
+    <script src="../js/admin-navigation.js" defer></script>
+</body>
+
+</html>
