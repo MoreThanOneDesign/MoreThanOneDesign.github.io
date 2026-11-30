@@ -1,98 +1,359 @@
 
-import { supabase } from './services/supabase-client.js';
-import { requireAuth } from './services/auth-guard.js';
-import { validateMedia } from './services/media-processor.js';
-import { uploadMultipleMedia } from './services/media-storage.js';
+/* =========================================
+   MORETHANONEDESIGN
+   UNIVERSAL CONTENT PLANNER
+   ========================================= */
 
-const $ = (s) => document.querySelector(s);
+import { supabase } from './services/supabase-client.js';
+
+import { requireAuth } from './services/auth-guard.js';
+
+import {
+    validateMedia,
+    getPlatformRequirements,
+    prepareMediaForPlatform
+} from './services/media-processor.js';
+
+import {
+    uploadMultipleMedia,
+    deleteMedia
+} from './services/media-storage.js';
+
+
+const $ = selector =>
+    document.querySelector(selector);
+
+
+/* =========================================
+   CONFIGURATION
+   ========================================= */
+
+const POST_TYPES = {
+
+    image: {
+        label: 'Single Image',
+        minItems: 1,
+        maxItems: 1,
+        kinds: ['image'],
+        accept: '.png,.jpg,.jpeg,.webp',
+        title: 'Upload image',
+        hint: 'Select one PNG, JPG or WebP image.'
+    },
+
+    carousel: {
+        label: 'Carousel',
+        minItems: 2,
+        maxItems: 10,
+        kinds: ['image'],
+        accept: '.png,.jpg,.jpeg,.webp',
+        title: 'Upload carousel images',
+        hint: 'Select 2–10 images. Images are prepared at 1080 × 1350 pixels.'
+    },
+
+    reel: {
+        label: 'Reel',
+        minItems: 1,
+        maxItems: 1,
+        kinds: ['video'],
+        accept: '.mp4',
+        title: 'Upload reel',
+        hint: 'Select one MP4 video. Vertical 9:16 is recommended.'
+    },
+
+    story: {
+        label: 'Story',
+        minItems: 1,
+        maxItems: 1,
+        kinds: ['image', 'video'],
+        accept: '.png,.jpg,.jpeg,.webp,.mp4',
+        title: 'Upload story',
+        hint: 'Select one image or MP4 video. Images are prepared at 1080 × 1920 pixels.'
+    }
+};
+
+
+/* =========================================
+   STATE
+   ========================================= */
 
 const state = {
+
     posts: [],
+
     month: new Date(
         new Date().getFullYear(),
         new Date().getMonth(),
         1
     ),
+
     view: 'calendar',
+
     media: [],
+
+    files: [],
+
+    postType: 'image',
+
     user: null,
-    busy: false
+
+    busy: false,
+
+    editorLocked: false,
+
+    refreshing: false,
+
+    fileValidationId: 0
 };
 
-// ==========================================
-// HELPERS
-// ==========================================
 
-const esc = (v) => String(v ?? '').replace(
-    /[&<>"']/g,
-    c => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-    }[c])
-);
+/* =========================================
+   GENERAL HELPERS
+   ========================================= */
 
-const isoDate = d =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const esc = value =>
+    String(value ?? '').replace(
+        /[&<>"']/g,
+        character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[character])
+    );
 
-const localDateTime = s => s
-    ? new Date(s).toLocaleString(undefined, {
+
+const isoDate = date =>
+    `${date.getFullYear()}-${String(
+        date.getMonth() + 1
+    ).padStart(2, '0')}-${String(
+        date.getDate()
+    ).padStart(2, '0')}`;
+
+
+function localDateTime(value) {
+
+    if (!value) return 'Not scheduled';
+
+    const date = new Date(value);
+
+    if (!Number.isFinite(date.getTime())) {
+        return 'Invalid date';
+    }
+
+    return date.toLocaleString(undefined, {
         dateStyle: 'medium',
         timeStyle: 'short'
-    })
-    : 'Not scheduled';
-
-const statusText = s => ({
-    draft: 'Draft',
-    scheduled: 'Scheduled',
-    publishing: 'Publishing',
-    published: 'Published',
-    failed: 'Failed'
-})[s] || s;
-
-function notify(msg, error = false) {
-    const n = $('#cp-notice');
-
-    n.textContent = msg;
-    n.hidden = false;
-    n.classList.toggle('error', error);
+    });
 }
 
-// ==========================================
-// STATISTICS
-// ==========================================
+
+function statusText(status) {
+
+    return ({
+        draft: 'Draft',
+        scheduled: 'Scheduled',
+        publishing: 'Publishing',
+        published: 'Published',
+        failed: 'Failed'
+    })[status] || status;
+}
+
+
+function postTypeText(type) {
+
+    return POST_TYPES[type]?.label ||
+        'Unspecified';
+}
+
+
+function inferPostType(post) {
+
+    if (POST_TYPES[post?.post_type]) {
+        return post.post_type;
+    }
+
+    const media = post?.media || [];
+
+    if (
+        media.length > 1 &&
+        media.every(item => item.kind === 'image')
+    ) {
+        return 'carousel';
+    }
+
+    if (
+        media.length === 1 &&
+        media[0].kind === 'video'
+    ) {
+        return 'reel';
+    }
+
+    return 'image';
+}
+
+
+function getSelectedPlatforms() {
+
+    return [
+        ...$('#post-form').querySelectorAll(
+            '[name=platform]:checked'
+        )
+    ].map(input => input.value);
+}
+
+
+function getCurrentPost() {
+
+    const id =
+        $('#post-form').elements.id.value;
+
+    return state.posts.find(
+        post => post.id === id
+    );
+}
+
+
+function isInstagramOnly(platforms) {
+
+    return (
+        platforms.length === 1 &&
+        platforms[0] === 'instagram'
+    );
+}
+
+
+/* =========================================
+   NOTIFICATIONS
+   ========================================= */
+
+function notify(message, error = false) {
+
+    const notice = $('#cp-notice');
+
+    notice.textContent = message;
+
+    notice.hidden = false;
+
+    notice.classList.toggle(
+        'error',
+        error
+    );
+}
+
+
+function editorNotice(message, error = false) {
+
+    const notice =
+        $('#cp-editor-notice');
+
+    notice.textContent = message;
+
+    notice.hidden = false;
+
+    notice.classList.toggle(
+        'error',
+        error
+    );
+
+    if (!$('#post-dialog').open) {
+        notify(message, error);
+    }
+}
+
+
+function clearEditorNotice() {
+
+    const notice =
+        $('#cp-editor-notice');
+
+    notice.hidden = true;
+
+    notice.textContent = '';
+
+    notice.classList.remove('error');
+}
+
+
+/* =========================================
+   POST PERMISSIONS
+   ========================================= */
+
+function editable(post) {
+
+    if (!post) return true;
+
+    return (
+
+        ['draft', 'scheduled']
+            .includes(post.status) &&
+
+        !post.instagram_media_id &&
+
+        !post.instagram_container_id &&
+
+        !post.instagram_publish_attempted_at &&
+
+        !(
+            Array.isArray(
+                post.instagram_child_containers
+            ) &&
+            post.instagram_child_containers.length
+        )
+    );
+}
+
+
+/* =========================================
+   STATISTICS
+   ========================================= */
 
 function renderStats() {
+
     const counts = {
+
         draft: 0,
+
         scheduled: 0,
+
         publishing: 0,
+
         published: 0,
+
         failed: 0
     };
 
-    state.posts.forEach(p => {
-        if (p.status in counts) {
-            counts[p.status]++;
+    state.posts.forEach(post => {
+
+        if (post.status in counts) {
+            counts[post.status]++;
         }
     });
 
-    $('#cp-stats').innerHTML = Object.entries(counts)
-        .map(([k, v]) => `
-            <div class="cp-stat">
-                <strong>${v}</strong>
-                <span>${statusText(k)}</span>
-            </div>
-        `).join('');
+    $('#cp-stats').innerHTML =
+        Object.entries(counts)
+            .map(([status, count]) => `
+
+                <div class="cp-stat">
+
+                    <strong>${count}</strong>
+
+                    <span>
+                        ${esc(statusText(status))}
+                    </span>
+
+                </div>
+
+            `).join('');
 }
 
-// ==========================================
-// CALENDAR
-// ==========================================
+
+/* =========================================
+   CALENDAR
+   ========================================= */
 
 function renderCalendar() {
+
     const month = state.month;
 
     $('#month-title').textContent =
@@ -107,43 +368,80 @@ function renderCalendar() {
         1
     );
 
-    const offset = (first.getDay() + 6) % 7;
+    const offset =
+        (first.getDay() + 6) % 7;
+
     const start = new Date(first);
 
-    start.setDate(start.getDate() - offset);
+    start.setDate(
+        start.getDate() - offset
+    );
 
     let html = '';
 
-    for (let i = 0; i < 42; i++) {
-        const d = new Date(start);
+    for (let index = 0; index < 42; index++) {
 
-        d.setDate(start.getDate() + i);
+        const date = new Date(start);
 
-        const key = isoDate(d);
-        const today = key === isoDate(new Date());
-
-        const posts = state.posts.filter(p =>
-            p.scheduled_at &&
-            isoDate(new Date(p.scheduled_at)) === key
+        date.setDate(
+            start.getDate() + index
         );
 
+        const key = isoDate(date);
+
+        const today =
+            key === isoDate(new Date());
+
+        const posts = state.posts.filter(post => {
+
+            const publicationDate =
+                post.scheduled_at ||
+                post.published_at;
+
+            return (
+
+                publicationDate &&
+
+                isoDate(
+                    new Date(publicationDate)
+                ) === key
+            );
+        });
+
         html += `
+
             <div class="cp-day
-                ${d.getMonth() !== month.getMonth() ? 'outside' : ''}
+                ${date.getMonth() !== month.getMonth()
+                    ? 'outside'
+                    : ''}
                 ${today ? 'today' : ''}">
 
                 <div class="cp-date">
-                    ${d.getDate()}
+                    ${date.getDate()}
                 </div>
 
-                ${posts.map(p => `
+                ${posts.map(post => `
+
                     <button
                         type="button"
-                        class="cp-pill ${esc(p.status)}"
-                        data-open="${esc(p.id)}"
-                        title="${esc(p.title)}">
-                        ${esc(p.title)}
+                        class="cp-pill ${esc(post.status)}"
+                        data-open="${esc(post.id)}"
+                        title="${esc(post.title)}">
+
+                        <span>
+                            ${esc(post.title)}
+                        </span>
+
+                        <small>
+                            ${esc(
+                                postTypeText(
+                                    inferPostType(post)
+                                )
+                            )}
+                        </small>
+
                     </button>
+
                 `).join('')}
 
             </div>
@@ -153,81 +451,160 @@ function renderCalendar() {
     $('#cp-calendar').innerHTML = html;
 }
 
-// ==========================================
-// POST PERMISSIONS
-// ==========================================
 
-const editable = p =>
-    !p || (
-        ['draft', 'scheduled'].includes(p.status) &&
-        !p.instagram_media_id &&
-        !p.instagram_container_id
-    );
-
-// ==========================================
-// ALL POSTS
-// ==========================================
+/* =========================================
+   POSTS LIST
+   ========================================= */
 
 function renderList() {
-    const filter = $('#post-filter').value;
 
-    const posts = state.posts.filter(p =>
-        filter === 'all' || p.status === filter
+    const filter =
+        $('#post-filter').value;
+
+    const posts = state.posts.filter(
+        post =>
+            filter === 'all' ||
+            post.status === filter
     );
 
-    $('#cp-post-list').innerHTML = posts.length
-        ? posts.map(p => `
-            <article class="cp-post">
+    $('#cp-post-list').innerHTML =
 
-                <div>
-                    <h3>${esc(p.title)}</h3>
+        posts.length
 
-                    <p>
-                        ${esc((p.platforms || []).join(' · '))}
-                        · ${esc(statusText(p.status))}
-                        · ${esc(localDateTime(p.scheduled_at))}
-                    </p>
+            ? posts.map(post => `
 
-                    ${p.publish_error
-                        ? `<p>${esc(p.publish_error)}</p>`
-                        : ''
-                    }
-                </div>
+                <article class="cp-post">
 
-                <div class="cp-post-actions">
+                    <div class="cp-post-information">
 
-                    <button
-                        type="button"
-                        data-open="${esc(p.id)}">
-                        ${editable(p) ? 'Edit' : 'View'}
-                    </button>
+                        <h3>
+                            ${esc(post.title)}
+                        </h3>
 
-                    ${editable(p) ? `
+                        <div class="cp-post-badges">
+
+                            <span class="cp-type-badge">
+                                ${esc(
+                                    postTypeText(
+                                        inferPostType(post)
+                                    )
+                                )}
+                            </span>
+
+                            <span class="cp-status-badge ${esc(post.status)}">
+                                ${esc(
+                                    statusText(post.status)
+                                )}
+                            </span>
+
+                        </div>
+
+                        <p>
+
+                            ${esc(
+                                (post.platforms || [])
+                                    .join(' · ')
+                            )}
+
+                            ·
+
+                            ${(post.media || []).length}
+                            media file(s)
+
+                        </p>
+
+                        <p>
+
+                            ${esc(
+                                localDateTime(
+                                    post.published_at ||
+                                    post.scheduled_at
+                                )
+                            )}
+
+                        </p>
+
+                        ${post.status === 'publishing'
+                            ? `
+                                <p class="cp-processing-message">
+
+                                    ${post.instagram_publish_attempted_at
+                                        ? 'Publication awaiting confirmation.'
+                                        : 'Instagram publication is in progress.'}
+
+                                </p>
+                            `
+                            : ''
+                        }
+
+                        ${post.publish_error
+                            ? `
+                                <p class="cp-post-error">
+                                    ${esc(post.publish_error)}
+                                </p>
+                            `
+                            : ''
+                        }
+
+                    </div>
+
+
+                    <div class="cp-post-actions">
+
                         <button
                             type="button"
-                            data-remove="${esc(p.id)}">
-                            Delete
+                            data-open="${esc(post.id)}">
+
+                            ${editable(post)
+                                ? 'Edit'
+                                : 'View'}
+
                         </button>
-                    ` : ''}
+
+                        ${editable(post)
+                            ? `
+
+                                <button
+                                    type="button"
+                                    data-remove="${esc(post.id)}">
+
+                                    Delete
+
+                                </button>
+
+                            `
+                            : ''
+                        }
+
+                    </div>
+
+                </article>
+
+            `).join('')
+
+            : `
+
+                <div class="cp-empty">
+
+                    No posts found.
+                    Create your first post!
 
                 </div>
 
-            </article>
-        `).join('')
-        : `
-            <div class="cp-empty">
-                No posts found. Create your first post!
-            </div>
-        `;
+            `;
 }
 
-// ==========================================
-// RENDER
-// ==========================================
+
+/* =========================================
+   MAIN RENDER
+   ========================================= */
 
 function render() {
+
     renderStats();
+
     renderCalendar();
+
     renderList();
 
     $('#calendar-view').hidden =
@@ -237,418 +614,825 @@ function render() {
         state.view !== 'list';
 
     document.querySelectorAll('[data-view]')
-        .forEach(b => {
-            b.classList.toggle(
+        .forEach(button => {
+
+            button.classList.toggle(
                 'selected',
-                b.dataset.view === state.view
+                button.dataset.view === state.view
             );
         });
 }
 
-// ==========================================
-// LOAD POSTS
-// ==========================================
+
+/* =========================================
+   LOAD POSTS
+   ========================================= */
 
 async function load() {
-    const { data, error } = await supabase
-        .from('social_posts')
-        .select('*')
-        .order('created_at', {
-            ascending: false
-        });
 
-    if (error) throw error;
+    const { data, error } =
+        await supabase
+            .from('social_posts')
+            .select('*')
+            .order('created_at', {
+                ascending: false
+            });
+
+    if (error) {
+        throw error;
+    }
 
     state.posts = data || [];
 
     render();
 }
 
-// ==========================================
-// MEDIA HELPERS
-// ==========================================
+
+/* =========================================
+   MEDIA HELPERS
+   ========================================= */
 
 function getInstagramPath(media) {
-    return media?.versions?.instagram?.path ||
-        media?.path ||
-        '';
-}
 
-function isInstagramReady(media) {
     return (
-        media?.kind === 'image' &&
-        /\.jpe?g$/i.test(getInstagramPath(media))
+
+        media?.versions?.instagram?.path ||
+
+        media?.path ||
+
+        ''
     );
 }
 
-function getMediaDescription(media) {
-    const descriptions = [];
 
-    descriptions.push(
+function validMediaOwnership(media, ownerId) {
+
+    const path =
+        getInstagramPath(media);
+
+    return (
+
+        typeof path === 'string' &&
+
+        path.startsWith(`${ownerId}/`) &&
+
+        !path.includes('..')
+    );
+}
+
+
+function isInstagramReady(media, postType) {
+
+    const path =
+        getInstagramPath(media);
+
+    const version =
+        media?.versions?.instagram;
+
+    if (!path) return false;
+
+    /* =====================================
+       SINGLE IMAGE
+       ===================================== */
+
+    if (postType === 'image') {
+
+        return (
+
+            media.kind === 'image' &&
+
+            /\.jpe?g$/i.test(path) &&
+
+            (
+                !version?.post_type ||
+                version.post_type === 'image'
+            )
+        );
+    }
+
+    /* =====================================
+       CAROUSEL
+       ===================================== */
+
+    if (postType === 'carousel') {
+
+        return (
+
+            media.kind === 'image' &&
+
+            /\.jpe?g$/i.test(path) &&
+
+            version?.post_type === 'carousel' &&
+
+            version.width === 1080 &&
+
+            version.height === 1350
+        );
+    }
+
+    /* =====================================
+       REEL
+       ===================================== */
+
+    if (postType === 'reel') {
+
+        return (
+
+            media.kind === 'video' &&
+
+            /\.mp4$/i.test(path) &&
+
+            version?.post_type === 'reel' &&
+
+            Number.isFinite(version.duration)
+        );
+    }
+
+    /* =====================================
+       STORY
+       ===================================== */
+
+    if (postType === 'story') {
+
+        if (media.kind === 'image') {
+
+            return (
+
+                /\.jpe?g$/i.test(path) &&
+
+                version?.post_type === 'story' &&
+
+                version.width === 1080 &&
+
+                version.height === 1920
+            );
+        }
+
+        if (media.kind === 'video') {
+
+            return (
+
+                /\.mp4$/i.test(path) &&
+
+                version?.post_type === 'story' &&
+
+                Number.isFinite(version.duration)
+            );
+        }
+    }
+
+    return false;
+}
+
+
+/* =========================================
+   MEDIA DESCRIPTIONS
+   ========================================= */
+
+function formatFileSize(bytes) {
+
+    if (!Number.isFinite(bytes)) {
+        return '';
+    }
+
+    if (bytes >= 1024 * 1024) {
+
+        return `${(
+            bytes / (1024 * 1024)
+        ).toFixed(1)} MB`;
+    }
+
+    return `${Math.round(
+        bytes / 1024
+    )} KB`;
+}
+
+
+function getMediaDescription(media) {
+
+    const version =
+        media.versions?.instagram;
+
+    const source =
+        version || media;
+
+    const parts = [];
+
+    parts.push(
         media.kind === 'video'
             ? 'Video'
             : 'Image'
     );
 
-    if (media.original?.type) {
-        const originalFormat =
-            media.original.type.split('/').pop();
+    const type =
+        media.original?.type ||
+        media.type;
 
-        descriptions.push(
-            originalFormat.toUpperCase()
+    if (type) {
+
+        parts.push(
+            type.split('/').pop().toUpperCase()
         );
     }
 
-    if (media.versions?.instagram?.converted) {
-        descriptions.push('Instagram JPEG ready');
-    } else if (isInstagramReady(media)) {
-        descriptions.push('JPEG available');
-    }
+    if (source.width && source.height) {
 
-    return descriptions.join(' · ');
-}
-
-// ==========================================
-// MEDIA LIST
-// ==========================================
-
-function renderMedia() {
-    const root = $('#media-list');
-
-    root.innerHTML = state.media.map((m, i) => `
-        <div class="cp-media-item">
-
-            <span>
-                ${esc(m.name)}
-                (${esc(getMediaDescription(m))})
-            </span>
-
-            <button
-                type="button"
-                data-media-remove="${i}"
-                aria-label="Remove media">
-                Remove
-            </button>
-
-        </div>
-    `).join('');
-}
-
-// ==========================================
-// POST EDITOR
-// ==========================================
-
-function openEditor(id = null) {
-    if (state.busy) return;
-
-    const f = $('#post-form');
-
-    f.reset();
-
-    $('#cp-editor-notice')?.remove();
-
-    state.media = [];
-
-    const p = state.posts.find(x => x.id === id);
-
-    f.elements.id.value = p?.id || '';
-    f.elements.title.value = p?.title || '';
-    f.elements.caption.value = p?.caption || '';
-    f.elements.link_url.value = p?.link_url || '';
-
-    f.querySelectorAll('[name=platform]')
-        .forEach(c => {
-            c.checked = !!p?.platforms?.includes(c.value);
-        });
-
-    if (p?.scheduled_at) {
-        const d = new Date(p.scheduled_at);
-
-        f.elements.publish_date.value = isoDate(d);
-
-        f.elements.publish_time.value =
-            `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-
-    } else {
-        f.elements.publish_date.value = '';
-        f.elements.publish_time.value = '';
-    }
-
-    state.media = (p?.media || [])
-        .map(x => ({ ...x }));
-
-    $('#post-media').value = '';
-
-    $('#post-dialog-title').textContent =
-        p
-            ? editable(p)
-                ? 'Edit Post'
-                : 'View Post'
-            : 'Create Post';
-
-    renderMedia();
-
-    setEditorLocked(!editable(p));
-
-    $('#post-dialog').showModal();
-}
-
-// ==========================================
-// UPLOAD MEDIA
-// ==========================================
-
-async function uploadFiles(platforms, files) {
-    if (!files.length) {
-        return [];
-    }
-
-    editorNotice(
-        'Preparing and uploading media...'
-    );
-
-    return await uploadMultipleMedia(
-        files,
-        platforms
-    );
-}
-
-// ==========================================
-// EDITOR LOCK
-// ==========================================
-
-function setEditorLocked(locked) {
-    const form = $('#post-form');
-
-    form.querySelectorAll(
-        'input, textarea, fieldset, #save-draft, #schedule-post, #publish-now, [data-media-remove]'
-    ).forEach(el => {
-        el.disabled = locked;
-    });
-}
-
-// ==========================================
-// EDITOR NOTIFICATIONS
-// ==========================================
-
-function editorNotice(message, error = false) {
-    notify(message, error);
-
-    let n = $('#cp-editor-notice');
-
-    if (!n) {
-        n = document.createElement('p');
-
-        n.id = 'cp-editor-notice';
-        n.setAttribute('role', 'status');
-
-        const actions = $('#post-form')
-            .querySelector('.cp-dialog-actions');
-
-        if (actions) {
-            actions.before(n);
-        } else {
-            $('#post-form').appendChild(n);
-        }
-    }
-
-    n.textContent = message;
-    n.classList.toggle('error', error);
-}
-
-// ==========================================
-// SAVE, SCHEDULE AND PUBLISH
-// ==========================================
-
-async function save(action) {
-
-    if (state.busy) return;
-
-    const f = $('#post-form');
-
-    if (!f.reportValidity()) return;
-
-    const id = f.elements.id.value;
-
-    const old = state.posts.find(p => p.id === id);
-
-    if (id && (!old || !editable(old))) {
-        return editorNotice(
-            'This post cannot be edited.',
-            true
+        parts.push(
+            `${source.width} × ${source.height}`
         );
     }
 
-    // Selected platforms
+    if (Number.isFinite(source.duration)) {
 
-    const platforms = [
-        ...f.querySelectorAll('[name=platform]:checked')
-    ].map(x => x.value);
-
-    if (!platforms.length) {
-        return editorNotice(
-            'Select at least one platform.',
-            true
+        parts.push(
+            `${source.duration.toFixed(1)} sec`
         );
     }
-
-    // Selected files
-
-    const files = [...$('#post-media').files];
-
-    const live = action !== 'draft';
-
-    let fileMetadata = [];
-
-    try {
-        fileMetadata = files.map(file =>
-            validateMedia(file)
-        );
-    } catch (error) {
-        return editorNotice(
-            error.message,
-            true
-        );
-    }
-
-    const combined = [
-        ...state.media,
-        ...fileMetadata
-    ];
-
-    // ======================================
-    // INSTAGRAM PUBLICATION VALIDATION
-    // ======================================
 
     if (
-        live &&
-        (
-            platforms.length !== 1 ||
-            platforms[0] !== 'instagram' ||
-            combined.length !== 1 ||
-            combined[0].kind !== 'image'
+        isInstagramReady(
+            media,
+            state.postType
         )
     ) {
-        return editorNotice(
-            'Automatic publishing currently supports Instagram only, with one PNG, JPG, JPEG or WebP image.',
-            true
-        );
+
+        parts.push('Instagram ready');
     }
 
-    // Existing media must already have
-    // a compatible Instagram version.
+    return parts.join(' · ');
+}
+
+
+/* =========================================
+   RENDER MEDIA LIST
+   ========================================= */
+
+function renderMedia() {
+
+    const root = $('#media-list');
+
+    const existing = state.media.map(
+        (media, index) => `
+
+            <div class="cp-media-item">
+
+                <div class="cp-media-information">
+
+                    <strong>
+                        ${esc(media.name)}
+                    </strong>
+
+                    <small>
+                        ${esc(
+                            getMediaDescription(media)
+                        )}
+                    </small>
+
+                    ${getSelectedPlatforms().includes('instagram') &&
+                        !isInstagramReady(media, state.postType)
+                        ? `
+                            <small class="cp-media-warning">
+
+                                Re-upload required before
+                                Instagram publication.
+
+                            </small>
+                        `
+                        : ''
+                    }
+
+                    ${(media.warnings || [])
+                        .map(warning => `
+
+                            <small class="cp-media-warning">
+                                ${esc(warning)}
+                            </small>
+
+                        `).join('')
+                    }
+
+                </div>
+
+                <button
+                    type="button"
+                    data-media-remove="${index}"
+                    ${state.editorLocked ? 'disabled' : ''}>
+
+                    Remove
+
+                </button>
+
+            </div>
+
+        `
+    );
+
+
+    const selected = state.files.map(
+        (item, index) => `
+
+            <div class="cp-media-item cp-media-pending">
+
+                <div class="cp-media-information">
+
+                    <strong>
+                        ${esc(item.file.name)}
+                    </strong>
+
+                    <small>
+
+                        ${esc(
+                            formatFileSize(item.file.size)
+                        )}
+
+                        · Ready to upload
+
+                    </small>
+
+                    ${(item.warnings || [])
+                        .map(warning => `
+
+                            <small class="cp-media-warning">
+                                ${esc(warning)}
+                            </small>
+
+                        `).join('')
+                    }
+
+                </div>
+
+                <button
+                    type="button"
+                    data-file-remove="${index}"
+                    ${state.editorLocked ? 'disabled' : ''}>
+
+                    Remove
+
+                </button>
+
+            </div>
+
+        `
+    );
+
+    root.innerHTML = [
+        ...existing,
+        ...selected
+    ].join('');
+
+    renderMediaCount();
+}
+
+
+/* =========================================
+   MEDIA COUNT
+   ========================================= */
+
+function renderMediaCount() {
+
+    const config =
+        POST_TYPES[state.postType];
+
+    const count =
+        state.media.length +
+        state.files.length;
+
+    $('#cp-media-count').textContent =
+        `${count} / ${config.maxItems} media files`;
+
+    $('#cp-media-count').classList.toggle(
+        'complete',
+
+        count >= config.minItems &&
+        count <= config.maxItems
+    );
+}
+
+
+/* =========================================
+   UPDATE POST TYPE INTERFACE
+   ========================================= */
+
+function updatePostTypeUI() {
+
+    const config =
+        POST_TYPES[state.postType];
+
+    const form = $('#post-form');
+
+    const input = $('#post-media');
+
+    const isStory =
+        state.postType === 'story';
+
+    const instagramOnly =
+        isInstagramOnly(
+            getSelectedPlatforms()
+        );
+
+    input.accept =
+        config.accept;
+
+    input.multiple =
+        config.maxItems > 1;
+
+    $('#cp-media-title').textContent =
+        config.title;
+
+    $('#cp-media-hint').textContent =
+        config.hint;
+
+    $('#cp-caption-field').hidden =
+        isStory && instagramOnly;
+
+    $('#cp-story-caption-hint').hidden =
+        !(isStory && instagramOnly);
+
+    form.elements.caption.disabled =
+        state.editorLocked ||
+        (isStory && instagramOnly);
+
+    document.querySelectorAll(
+        '.cp-type-option'
+    ).forEach(option => {
+
+        const radio =
+            option.querySelector('input');
+
+        option.classList.toggle(
+            'selected',
+            radio.checked
+        );
+    });
+
+    renderMediaCount();
+
+    updatePlatformUI();
+}
+
+
+/* =========================================
+   UPDATE PLATFORM INTERFACE
+   ========================================= */
+
+function updatePlatformUI() {
+
+    const platforms =
+        getSelectedPlatforms();
+
+    const instagramOnly =
+        isInstagramOnly(platforms);
+
+    $('#cp-platform-hint').textContent =
+
+        instagramOnly
+
+            ? 'Instagram automatic publishing is available.'
+
+            : 'Other platforms currently support draft planning only.';
+
+    $('#publish-now').disabled =
+        state.editorLocked ||
+        !instagramOnly;
+
+    $('#schedule-post').disabled =
+        state.editorLocked ||
+        !instagramOnly;
+}
+
+
+/* =========================================
+   CHANGE POST TYPE
+   ========================================= */
+
+function changePostType() {
 
     if (
-        live &&
-        !files.length &&
-        !isInstagramReady(combined[0])
-    ) {
-        return editorNotice(
-            'This image does not have an Instagram-compatible version. Remove it and upload the original image again.',
-            true
-        );
-    }
-
-    // ======================================
-    // MEDIA OWNERSHIP
-    // ======================================
-
-    if (
-        live &&
-        !files.length
-    ) {
-        const path = getInstagramPath(
-            combined[0]
-        );
-
-        const ownerId =
-            old?.created_by || state.user.id;
-
-        if (
-            !path.startsWith(`${ownerId}/`) ||
-            path.includes('..')
-        ) {
-            return editorNotice(
-                'Image ownership does not match the post.',
-                true
-            );
-        }
-    }
-
-    if (
-        files.length &&
-        old &&
-        old.created_by !== state.user.id
-    ) {
-        return editorNotice(
-            'Ask the original creator to replace the image, or create a new post.',
-            true
-        );
-    }
-
-    // ======================================
-    // SCHEDULED PUBLICATION TIME
-    // ======================================
-
-    let when = null;
-
-    if (action === 'scheduled') {
-
-        const date = f.elements.publish_date.value;
-        const time = f.elements.publish_time.value;
-
-        const d = new Date(`${date}T${time}`);
-
-        if (
-            !date ||
-            !time ||
-            !Number.isFinite(d.getTime()) ||
-            d.getTime() <= Date.now()
-        ) {
-            return editorNotice(
-                'Choose a future publication date and time.',
-                true
-            );
-        }
-
-        when = d.toISOString();
-    }
-
-    // ======================================
-    // CONFIRM IMMEDIATE PUBLICATION
-    // ======================================
-
-    if (
-        action === 'publish' &&
-        !confirm('Publish this post to Instagram now?')
+        state.busy ||
+        state.editorLocked
     ) {
         return;
     }
 
-    // ======================================
-    // PREPARE DATABASE PAYLOAD
-    // ======================================
+    const form = $('#post-form');
 
-    const payload = {
-        title: f.elements.title.value.trim(),
+    const nextType =
+        form.elements.post_type.value;
 
-        caption: f.elements.caption.value.trim(),
+    if (
+        !POST_TYPES[nextType] ||
+        nextType === state.postType
+    ) {
+        return;
+    }
 
-        platforms,
+    const hasMedia =
+        state.media.length > 0 ||
+        state.files.length > 0;
 
-        link_url:
-            f.elements.link_url.value.trim() || null,
+    if (hasMedia) {
 
-        status:
-            action === 'scheduled'
-                ? 'scheduled'
-                : 'draft',
+        const confirmed = confirm(
 
-        scheduled_at: when
-    };
+            'Changing the post type requires ' +
 
-    if (!payload.title) {
+            'removing the current media from this editor. ' +
+
+            'Your original uploaded files will remain in storage. ' +
+
+            'Continue?'
+        );
+
+        if (!confirmed) {
+
+            form.elements.post_type.value =
+                state.postType;
+
+            updatePostTypeUI();
+
+            return;
+        }
+
+        state.media = [];
+
+        state.files = [];
+
+        $('#post-media').value = '';
+    }
+
+    state.fileValidationId++;
+
+    state.postType = nextType;
+
+    clearEditorNotice();
+
+    updatePostTypeUI();
+
+    renderMedia();
+}
+
+
+/* =========================================
+   EDITOR LOCK
+   ========================================= */
+
+function setEditorLocked(locked) {
+
+    state.editorLocked = locked;
+
+    const form = $('#post-form');
+
+    form.querySelectorAll(
+
+        'input, textarea, select, fieldset, ' +
+
+        '#save-draft, #schedule-post, #publish-now, ' +
+
+        '[data-media-remove], [data-file-remove]'
+
+    ).forEach(element => {
+
+        element.disabled = locked;
+    });
+
+    updatePostTypeUI();
+}
+
+
+/* =========================================
+   OPEN EDITOR
+   ========================================= */
+
+function openEditor(id = null) {
+
+    if (
+        state.busy ||
+        $('#post-dialog').open
+    ) {
+        return;
+    }
+
+    const form = $('#post-form');
+
+    form.reset();
+
+    clearEditorNotice();
+
+    state.fileValidationId++;
+
+    state.media = [];
+
+    state.files = [];
+
+    const post =
+        state.posts.find(
+            item => item.id === id
+        );
+
+    if (id && !post) {
+        return;
+    }
+
+    state.postType =
+        inferPostType(post);
+
+    form.elements.id.value =
+        post?.id || '';
+
+    form.elements.title.value =
+        post?.title || '';
+
+    form.elements.caption.value =
+        post?.caption || '';
+
+    form.elements.link_url.value =
+        post?.link_url || '';
+
+    form.elements.post_type.value =
+        state.postType;
+
+    form.querySelectorAll('[name=platform]')
+        .forEach(input => {
+
+            input.checked = post
+
+                ? Boolean(
+                    post.platforms?.includes(
+                        input.value
+                    )
+                )
+
+                : input.value === 'instagram';
+        });
+
+    if (post?.scheduled_at) {
+
+        const date =
+            new Date(post.scheduled_at);
+
+        form.elements.publish_date.value =
+            isoDate(date);
+
+        form.elements.publish_time.value =
+            `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+    } else {
+
+        form.elements.publish_date.value = '';
+
+        form.elements.publish_time.value = '';
+    }
+
+    state.media =
+        (post?.media || [])
+            .map(media => ({ ...media }));
+
+    $('#post-media').value = '';
+
+    $('#post-dialog-title').textContent =
+
+        post
+
+            ? editable(post)
+
+                ? 'Edit Post'
+
+                : 'View Post'
+
+            : 'Create Post';
+
+    setEditorLocked(
+        !editable(post)
+    );
+
+    renderMedia();
+
+    $('#post-dialog').showModal();
+
+    if (post?.publish_error) {
+
+        editorNotice(
+            post.publish_error,
+            true
+        );
+
+    } else if (
+        post?.status === 'publishing'
+    ) {
+
+        editorNotice(
+
+            post.instagram_publish_attempted_at
+
+                ? 'Publication awaiting confirmation. Do not publish again.'
+
+                : 'Instagram is processing this publication.'
+        );
+    }
+}
+
+
+/* =========================================
+   VALIDATE MEDIA COLLECTION
+   ========================================= */
+
+function validateMediaCollection(
+    items,
+    postType,
+    requireMinimum = true
+) {
+
+    const config =
+        POST_TYPES[postType];
+
+    if (!config) {
+
+        throw new Error(
+            'Invalid post type.'
+        );
+    }
+
+    if (
+        requireMinimum &&
+        items.length < config.minItems
+    ) {
+
+        throw new Error(
+
+            `${config.label} requires at least ` +
+
+            `${config.minItems} media file(s).`
+        );
+    }
+
+    if (
+        items.length > config.maxItems
+    ) {
+
+        throw new Error(
+
+            `${config.label} supports a maximum of ` +
+
+            `${config.maxItems} media file(s).`
+        );
+    }
+
+    if (
+        items.some(
+            item =>
+                !config.kinds.includes(item.kind)
+        )
+    ) {
+
+        throw new Error(
+            `Invalid media type for ${config.label}.`
+        );
+    }
+}
+
+
+/* =========================================
+   FILE SELECTION
+   ========================================= */
+
+async function validateSelectedFiles() {
+
+    if (
+        state.busy ||
+        state.editorLocked
+    ) {
+        return;
+    }
+
+    const input = $('#post-media');
+
+    const files = [...input.files];
+
+    input.value = '';
+
+    if (!files.length) return;
+
+    const validationId =
+        ++state.fileValidationId;
+
+    const postType =
+        state.postType;
+
+    const platforms =
+        getSelectedPlatforms();
+
+    const post =
+        getCurrentPost();
+
+    if (
+        post &&
+        post.created_by !== state.user.id
+    ) {
+
         return editorNotice(
-            'Enter a title.',
+
+            'Only the original creator can add media to this post.',
+
             true
         );
     }
@@ -657,249 +1441,839 @@ async function save(action) {
 
     setEditorLocked(true);
 
-    let savedId = null;
-
     try {
 
-        // ==================================
-        // AUTOMATIC MEDIA PROCESSING
-        // ==================================
+        const metadata =
+            files.map(validateMedia);
 
-        const uploaded = await uploadFiles(
-            platforms,
-            files
+        validateMediaCollection(
+
+            [
+                ...state.media,
+
+                ...state.files.map(
+                    item => item.metadata
+                ),
+
+                ...metadata
+            ],
+
+            postType,
+
+            false
         );
 
-        const media = [
-            ...state.media,
-            ...uploaded
-        ];
+        editorNotice(
+            'Checking selected media...'
+        );
 
-        // ==================================
-        // INSTAGRAM COMPATIBILITY
-        // ==================================
+        const validated = [];
 
-        if (live) {
+        for (
+            let index = 0;
+            index < files.length;
+            index++
+        ) {
 
-            if (
-                media.length !== 1 ||
-                !isInstagramReady(media[0])
-            ) {
-                throw new Error(
-                    'Unable to prepare an Instagram-compatible image.'
-                );
-            }
+            const file = files[index];
 
-            const instagramPath =
-                getInstagramPath(media[0]);
+            const item = metadata[index];
 
-            const ownerId =
-                old?.created_by || state.user.id;
+            let warnings = [];
+
+            /* =============================
+               VIDEO VALIDATION
+               ============================= */
 
             if (
-                !instagramPath.startsWith(`${ownerId}/`) ||
-                instagramPath.includes('..')
+                item.kind === 'video' &&
+                platforms.includes('instagram')
             ) {
-                throw new Error(
-                    'Invalid Instagram media ownership.'
-                );
+
+                const prepared =
+                    await prepareMediaForPlatform(
+                        file,
+                        'instagram',
+                        postType
+                    );
+
+                warnings =
+                    prepared.warnings || [];
             }
 
-            // Preserve compatibility with the
-            // existing Instagram Publisher.
+            validated.push({
 
-            media[0] = {
-                ...media[0],
-                path: instagramPath
-            };
+                file,
 
-            if (
-                action === 'scheduled' &&
-                new Date(when).getTime() <= Date.now()
-            ) {
-                throw new Error(
-                    'The selected publication time has passed. Choose a new time.'
-                );
-            }
+                metadata: item,
+
+                warnings
+            });
         }
 
-        // ==================================
-        // DATABASE MEDIA METADATA
-        // ==================================
-
-        payload.media = media;
-
-        payload.post_type =
-            media.length === 1 &&
-            media[0].kind === 'image'
-                ? 'image'
-                : null;
-
-        if (!id) {
-            payload.created_by = state.user.id;
+        if (
+            validationId !==
+            state.fileValidationId
+        ) {
+            return;
         }
 
-        editorNotice('Saving post...');
-
-        // ==================================
-        // SAVE POST TO SUPABASE
-        // ==================================
-
-        const result = id
-            ? await supabase
-                .from('social_posts')
-                .update({
-                    ...payload,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', id)
-                .eq('status', old.status)
-                .eq('updated_at', old.updated_at)
-                .is('instagram_media_id', null)
-                .is('instagram_container_id', null)
-                .select('id')
-
-            : await supabase
-                .from('social_posts')
-                .insert(payload)
-                .select('id');
-
-        if (result.error) {
-            throw result.error;
-        }
-
-        savedId = result.data?.[0]?.id;
-
-        if (!savedId) {
-            throw new Error(
-                'Post changed or save was not permitted. Reopen the post.'
-            );
-        }
-
-        $('#post-dialog').close();
-
-        // ==================================
-        // PUBLISH NOW
-        // ==================================
-
-        if (action === 'publish') {
-
-            notify('Publishing to Instagram…');
-
-            const {
-                data: sessionData,
-                error: sessionError
-            } = await supabase.auth.getSession();
-
-            if (
-                sessionError ||
-                !sessionData.session
-            ) {
-                throw new Error(
-                    'Sign in again before publishing.'
-                );
-            }
-
-            const { data, error } =
-                await supabase.functions.invoke(
-                    'instagram-publisher',
-                    {
-                        headers: {
-                            Authorization:
-                                `Bearer ${sessionData.session.access_token}`
-                        },
-                        body: {
-                            post_id: savedId,
-                            confirm_publish: true
-                        }
-                    }
-                );
-
-            if (error || !data?.success) {
-
-                let message =
-                    data?.error ||
-                    error?.message ||
-                    'Publication could not be confirmed.';
-
-                if (error?.context?.json) {
-                    try {
-                        const detail =
-                            await error.context.json();
-
-                        message =
-                            detail.error ||
-                            detail.message ||
-                            message;
-                    } catch {}
-                }
-
-                throw new Error(
-                    `${message} Check the post status before trying again.`
-                );
-            }
-
-            notify(
-                'Post published successfully on Instagram.'
-            );
-
-        } else {
-
-            notify(
-                action === 'scheduled'
-                    ? 'Post scheduled for automatic Instagram publication.'
-                    : 'Draft saved.'
-            );
-        }
-
-    } catch (e) {
+        state.files.push(
+            ...validated
+        );
 
         editorNotice(
-            `${savedId ? 'Post saved. ' : 'Unable to save: '}${e.message}`,
+            `${files.length} media file(s) added.`
+        );
+
+    } catch (error) {
+
+        editorNotice(
+            error.message,
             true
         );
 
     } finally {
 
+        state.busy = false;
+
+        setEditorLocked(
+            !editable(getCurrentPost())
+        );
+
+        renderMedia();
+    }
+}
+
+
+/* =========================================
+   VALIDATE EXISTING INSTAGRAM MEDIA
+   ========================================= */
+
+function validateExistingInstagramMedia(
+    media,
+    postType,
+    ownerId
+) {
+
+    for (const item of media) {
+
+        if (
+            !isInstagramReady(
+                item,
+                postType
+            )
+        ) {
+
+            throw new Error(
+
+                `"${item.name}" is not prepared for ` +
+
+                `${postTypeText(postType)}. ` +
+
+                'Remove it and upload the original file again.'
+            );
+        }
+
+        if (
+            !validMediaOwnership(
+                item,
+                ownerId
+            )
+        ) {
+
+            throw new Error(
+                'Media ownership does not match the post.'
+            );
+        }
+    }
+}
+
+
+/* =========================================
+   CLEAN UP UNSAVED MEDIA
+   ========================================= */
+
+async function cleanupUploads(mediaItems) {
+
+    for (const media of mediaItems) {
+
         try {
-            await load();
-        } catch (e) {
+
+            await deleteMedia(media);
+
+        } catch (error) {
+
+            console.error(
+                'Media cleanup failed:',
+                error
+            );
+        }
+    }
+}
+
+
+/* =========================================
+   SAVE / SCHEDULE / PUBLISH
+   ========================================= */
+
+async function save(action) {
+
+    if (
+        state.busy ||
+        state.editorLocked
+    ) {
+        return;
+    }
+
+    const form = $('#post-form');
+
+    if (!form.reportValidity()) {
+        return;
+    }
+
+    const id =
+        form.elements.id.value;
+
+    const old =
+        getCurrentPost();
+
+    if (
+        id &&
+        (!old || !editable(old))
+    ) {
+
+        return editorNotice(
+            'This post cannot be edited.',
+            true
+        );
+    }
+
+    const postType =
+        state.postType;
+
+    const platforms =
+        getSelectedPlatforms();
+
+    const files =
+        state.files.map(
+            item => item.file
+        );
+
+    const live =
+        action !== 'draft';
+
+    const ownerId =
+        old?.created_by ||
+        state.user.id;
+
+    let when = null;
+
+    /* =====================================
+       VALIDATE FORM
+       ===================================== */
+
+    try {
+
+        if (!platforms.length) {
+
+            throw new Error(
+                'Select at least one platform.'
+            );
+        }
+
+        if (
+            !form.elements.title.value.trim()
+        ) {
+
+            throw new Error(
+                'Enter a title.'
+            );
+        }
+
+        if (
+            live &&
+            !isInstagramOnly(platforms)
+        ) {
+
+            throw new Error(
+
+                'Automatic publishing currently supports ' +
+
+                'Instagram-only posts.'
+            );
+        }
+
+        if (
+            files.length &&
+            ownerId !== state.user.id
+        ) {
+
+            throw new Error(
+
+                'Only the original creator can replace ' +
+
+                'or add media to this post.'
+            );
+        }
+
+        const metadata =
+            files.map(validateMedia);
+
+        validateMediaCollection(
+
+            [
+                ...state.media,
+                ...metadata
+            ],
+
+            postType,
+
+            live
+        );
+
+        if (live) {
+
+            validateExistingInstagramMedia(
+                state.media,
+                postType,
+                ownerId
+            );
+        }
+
+        /* =================================
+           SCHEDULE VALIDATION
+           ================================= */
+
+        if (action === 'scheduled') {
+
+            const date =
+                form.elements.publish_date.value;
+
+            const time =
+                form.elements.publish_time.value;
+
+            const publicationDate =
+                new Date(`${date}T${time}`);
+
+            if (
+
+                !date ||
+
+                !time ||
+
+                !Number.isFinite(
+                    publicationDate.getTime()
+                ) ||
+
+                publicationDate.getTime() <= Date.now()
+
+            ) {
+
+                throw new Error(
+
+                    'Choose a future publication date and time.'
+                );
+            }
+
+            when =
+                publicationDate.toISOString();
+        }
+
+    } catch (error) {
+
+        return editorNotice(
+            error.message,
+            true
+        );
+    }
+
+    /* =====================================
+       CONFIRM IMMEDIATE PUBLICATION
+       ===================================== */
+
+    if (
+        action === 'publish' &&
+
+        !confirm(
+
+            `Publish this ${postTypeText(postType)} ` +
+
+            'to Instagram now?'
+        )
+    ) {
+        return;
+    }
+
+    /* =====================================
+       DATABASE PAYLOAD
+       ===================================== */
+
+    const payload = {
+
+        title:
+            form.elements.title.value.trim(),
+
+        caption:
+
+            postType === 'story' &&
+            isInstagramOnly(platforms)
+
+                ? ''
+
+                : form.elements.caption.value.trim(),
+
+        platforms,
+
+        post_type:
+            postType,
+
+        link_url:
+            form.elements.link_url.value.trim() ||
+            null,
+
+        status:
+
+            action === 'scheduled'
+
+                ? 'scheduled'
+
+                : 'draft',
+
+        scheduled_at:
+            when
+    };
+
+    if (!id) {
+
+        payload.created_by =
+            state.user.id;
+    }
+
+    state.busy = true;
+
+    setEditorLocked(true);
+
+    let uploaded = [];
+
+    let savedId = null;
+
+    let databaseWriteStarted = false;
+
+    try {
+
+        /* =================================
+           UPLOAD MEDIA
+           ================================= */
+
+        if (files.length) {
+
+            editorNotice(
+                'Preparing and uploading media...'
+            );
+
+            uploaded =
+                await uploadMultipleMedia(
+
+                    files,
+
+                    platforms,
+
+                    postType
+                );
+        }
+
+        let media = [
+
+            ...state.media,
+
+            ...uploaded
+        ];
+
+        /* =================================
+           FINAL INSTAGRAM VALIDATION
+           ================================= */
+
+        if (live) {
+
+            validateMediaCollection(
+                media,
+                postType,
+                true
+            );
+
+            validateExistingInstagramMedia(
+                media,
+                postType,
+                ownerId
+            );
+
+            media = media.map(item => ({
+
+                ...item,
+
+                path:
+                    getInstagramPath(item)
+            }));
+
+            if (
+
+                action === 'scheduled' &&
+
+                new Date(when).getTime() <= Date.now()
+
+            ) {
+
+                throw new Error(
+
+                    'The selected publication time has passed. ' +
+
+                    'Choose a new time.'
+                );
+            }
+        }
+
+        payload.media = media;
+
+        /* =================================
+           SAVE POST
+           ================================= */
+
+        editorNotice('Saving post...');
+
+        databaseWriteStarted = true;
+
+        const result = id
+
+            ? await supabase
+
+                .from('social_posts')
+
+                .update({
+
+                    ...payload,
+
+                    updated_at:
+                        new Date().toISOString()
+                })
+
+                .eq('id', id)
+
+                .eq('status', old.status)
+
+                .eq('updated_at', old.updated_at)
+
+                .is('instagram_media_id', null)
+
+                .is('instagram_container_id', null)
+
+                .is(
+                    'instagram_publish_attempted_at',
+                    null
+                )
+
+                .select('id')
+
+            : await supabase
+
+                .from('social_posts')
+
+                .insert(payload)
+
+                .select('id');
+
+        if (result.error) {
+
+            throw result.error;
+        }
+
+        savedId =
+            result.data?.[0]?.id;
+
+        if (!savedId) {
+
+            // A confirmed empty result means
+            // the update did not affect a row.
+
+            databaseWriteStarted = false;
+
+            throw new Error(
+
+                'The post changed or could not be saved. ' +
+
+                'Reopen the post.'
+            );
+        }
+
+        state.media = media;
+
+        state.files = [];
+
+        $('#post-dialog').close();
+
+        /* =================================
+           PUBLISH NOW
+           ================================= */
+
+        if (action === 'publish') {
+
             notify(
-                `Refresh failed: ${e.message}`,
+                'Publishing to Instagram...'
+            );
+
+            await publishNow(savedId);
+
+        } else {
+
+            notify(
+
+                action === 'scheduled'
+
+                    ? 'Post scheduled for automatic Instagram publication.'
+
+                    : 'Draft saved.'
+            );
+        }
+
+    } catch (error) {
+
+        /* =================================
+           SAFE UPLOAD CLEANUP
+           ================================= */
+
+        if (
+            !savedId &&
+            !databaseWriteStarted
+        ) {
+
+            await cleanupUploads(uploaded);
+        }
+
+        const message =
+
+            savedId
+
+                ? `Post saved. ${error.message}`
+
+                : databaseWriteStarted
+
+                    ? `Save could not be confirmed. ${error.message} Check the planner before trying again.`
+
+                    : `Unable to save: ${error.message}`;
+
+        editorNotice(
+            message,
+            true
+        );
+
+        // Avoid duplicate inserts if the
+        // database response was uncertain.
+
+        if (
+            databaseWriteStarted &&
+            !savedId &&
+            $('#post-dialog').open
+        ) {
+
+            $('#post-dialog').close();
+
+            notify(message, true);
+        }
+
+    } finally {
+
+        try {
+
+            await load();
+
+        } catch (error) {
+
+            notify(
+                `Refresh failed: ${error.message}`,
                 true
             );
         }
 
         state.busy = false;
 
-        const currentPost = state.posts.find(
-            p => p.id === f.elements.id.value
-        );
+        const current =
+            getCurrentPost();
 
         setEditorLocked(
-            currentPost
-                ? !editable(currentPost)
+            current
+                ? !editable(current)
                 : false
         );
+
+        renderMedia();
     }
 }
 
-// ==========================================
-// DELETE POST
-// ==========================================
+
+/* =========================================
+   PUBLISH NOW
+   ========================================= */
+
+async function publishNow(postId) {
+
+    const {
+        data: sessionData,
+        error: sessionError
+    } = await supabase.auth.getSession();
+
+    if (
+        sessionError ||
+        !sessionData.session
+    ) {
+
+        throw new Error(
+            'Sign in again before publishing.'
+        );
+    }
+
+    const { data, error } =
+        await supabase.functions.invoke(
+
+            'instagram-publisher',
+
+            {
+
+                headers: {
+
+                    Authorization:
+
+                        `Bearer ${sessionData.session.access_token}`
+                },
+
+                body: {
+
+                    post_id:
+                        postId,
+
+                    confirm_publish:
+                        true
+                }
+            }
+        );
+
+    /* =====================================
+       PUBLICATION ERROR
+       ===================================== */
+
+    if (
+        error ||
+        !data?.success
+    ) {
+
+        let message =
+
+            data?.error ||
+
+            error?.message ||
+
+            'Publication could not be confirmed.';
+
+        if (error?.context?.json) {
+
+            try {
+
+                const detail =
+                    await error.context.json();
+
+                message =
+
+                    detail.error ||
+
+                    detail.message ||
+
+                    message;
+
+            } catch {
+                // Preserve original error.
+            }
+        }
+
+        throw new Error(
+
+            `${message} ` +
+
+            'Check the post status before trying again.'
+        );
+    }
+
+    /* =====================================
+       MEDIA STILL PROCESSING
+       ===================================== */
+
+    if (
+
+        data.pending === true ||
+
+        data.status === 'publishing'
+
+    ) {
+
+        notify(
+
+            'Instagram is processing your media. ' +
+
+            'The scheduler will continue automatically.'
+        );
+
+        return;
+    }
+
+    /* =====================================
+       CONFIRMED PUBLICATION
+       ===================================== */
+
+    if (data.status === 'published') {
+
+        notify(
+
+            'Post published successfully on Instagram.'
+        );
+
+        return;
+    }
+
+    notify(
+
+        'Publication status could not be confirmed. ' +
+
+        'Check the post before trying again.',
+
+        true
+    );
+}
+
+
+/* =========================================
+   DELETE POST
+   ========================================= */
 
 async function removePost(id) {
 
-    const p = state.posts.find(x => x.id === id);
+    const post =
+        state.posts.find(
+            item => item.id === id
+        );
 
     if (
+
         state.busy ||
-        !p ||
-        !editable(p) ||
+
+        !post ||
+
+        !editable(post) ||
+
         !confirm(
-            `Permanently delete "${p.title}" from the planner?`
+
+            `Permanently delete "${post.title}" from the planner?`
         )
+
     ) {
+
         return;
     }
 
@@ -907,23 +2281,45 @@ async function removePost(id) {
 
     try {
 
-        const { data, error } = await supabase
-            .from('social_posts')
-            .delete()
-            .eq('id', id)
-            .eq('status', p.status)
-            .eq('updated_at', p.updated_at)
-            .is('instagram_media_id', null)
-            .is('instagram_container_id', null)
-            .select('id');
+        const { data, error } =
+            await supabase
 
-        if (error || !data?.length) {
+                .from('social_posts')
+
+                .delete()
+
+                .eq('id', id)
+
+                .eq('status', post.status)
+
+                .eq('updated_at', post.updated_at)
+
+                .is('instagram_media_id', null)
+
+                .is('instagram_container_id', null)
+
+                .is(
+                    'instagram_publish_attempted_at',
+                    null
+                )
+
+                .select('id');
+
+        if (
+            error ||
+            !data?.length
+        ) {
+
             throw new Error(
-                error?.message || 'Not permitted'
+
+                error?.message ||
+
+                'Post changed or deletion was not permitted.'
             );
         }
 
         notify(
+
             'Post deleted. Uploaded media files remain in storage.'
         );
 
@@ -942,179 +2338,216 @@ async function removePost(id) {
     }
 }
 
-// ==========================================
-// FILE SELECTION VALIDATION
-// ==========================================
 
-function validateSelectedFiles() {
-    const input = $('#post-media');
+/* =========================================
+   CLOSE EDITOR
+   ========================================= */
 
-    const files = [...input.files];
+function closeEditor() {
 
-    try {
-
-        files.forEach(file => {
-            validateMedia(file);
-        });
-
-        if (files.length) {
-
-            const imageCount = files.filter(
-                file => file.type.startsWith('image/')
-            ).length;
-
-            const videoCount = files.filter(
-                file => file.type.startsWith('video/')
-            ).length;
-
-            let message =
-                `${files.length} file(s) selected.`;
-
-            if (imageCount) {
-                message +=
-                    ' Images will be prepared automatically for supported platforms.';
-            }
-
-            if (videoCount) {
-                message +=
-                    ' Automatic video publishing is not available yet.';
-            }
-
-            editorNotice(message);
-        }
-
-    } catch (error) {
-
-        input.value = '';
-
-        editorNotice(
-            error.message,
-            true
-        );
+    if (state.busy) {
+        return;
     }
+
+    state.fileValidationId++;
+
+    $('#post-dialog').close();
+
+    state.files = [];
+
+    state.media = [];
+
+    $('#post-media').value = '';
 }
 
-// ==========================================
-// EVENT LISTENERS
-// ==========================================
+
+/* =========================================
+   EVENT LISTENERS
+   ========================================= */
 
 function bind() {
 
-    // Create post
+    /* =====================================
+       CREATE POST
+       ===================================== */
 
-    ['#new-post', '#new-post-top']
-        .forEach(s => {
-            $(s).addEventListener(
-                'click',
-                () => openEditor()
-            );
-        });
+    [
+        '#new-post',
+        '#new-post-top'
+    ].forEach(selector => {
 
-    // Close editor
+        $(selector).addEventListener(
+
+            'click',
+
+            () => openEditor()
+        );
+    });
+
+
+    /* =====================================
+       CLOSE EDITOR
+       ===================================== */
 
     $('#close-post').addEventListener(
         'click',
-        () => {
-            if (!state.busy) {
-                $('#post-dialog').close();
-            }
-        }
+        closeEditor
     );
 
     $('#cancel-post').addEventListener(
         'click',
-        () => {
-            if (!state.busy) {
-                $('#post-dialog').close();
-            }
+        closeEditor
+    );
+
+    $('#post-dialog').addEventListener(
+
+        'cancel',
+
+        event => {
+
+            event.preventDefault();
+
+            closeEditor();
         }
     );
 
-    // Publish now
+
+    /* =====================================
+       POST TYPE
+       ===================================== */
+
+    document.querySelectorAll(
+        '[name=post_type]'
+    ).forEach(input => {
+
+        input.addEventListener(
+            'change',
+            changePostType
+        );
+    });
+
+
+    /* =====================================
+       PLATFORM SELECTION
+       ===================================== */
+
+    document.querySelectorAll(
+        '[name=platform]'
+    ).forEach(input => {
+
+        input.addEventListener(
+
+            'change',
+
+            () => {
+
+                clearEditorNotice();
+
+                updatePostTypeUI();
+
+                renderMedia();
+            }
+        );
+    });
+
+
+    /* =====================================
+       PUBLICATION ACTIONS
+       ===================================== */
 
     $('#publish-now').addEventListener(
+
         'click',
+
         () => save('publish')
     );
 
-    // Prevent closing while saving
-
-    $('#post-dialog').addEventListener(
-        'cancel',
-        e => {
-            if (state.busy) {
-                e.preventDefault();
-            }
-        }
-    );
-
-    // Save draft
-
     $('#save-draft').addEventListener(
+
         'click',
+
         () => save('draft')
     );
 
-    // Schedule post
-
     $('#post-form').addEventListener(
+
         'submit',
-        e => {
-            e.preventDefault();
+
+        event => {
+
+            event.preventDefault();
+
             save('scheduled');
         }
     );
 
-    // Media input
 
-    $('#post-media').setAttribute(
-        'accept',
-        '.png,.jpg,.jpeg,.webp,.mp4,.mov,image/png,image/jpeg,image/webp,video/mp4,video/quicktime'
-    );
+    /* =====================================
+       MEDIA INPUT
+       ===================================== */
 
     $('#post-media').addEventListener(
+
         'change',
+
         validateSelectedFiles
     );
 
-    // Previous month
+
+    /* =====================================
+       CALENDAR NAVIGATION
+       ===================================== */
 
     $('#prev-month').addEventListener(
+
         'click',
+
         () => {
+
             state.month = new Date(
+
                 state.month.getFullYear(),
+
                 state.month.getMonth() - 1,
+
                 1
             );
 
             renderCalendar();
         }
     );
-
-    // Next month
 
     $('#next-month').addEventListener(
+
         'click',
+
         () => {
+
             state.month = new Date(
+
                 state.month.getFullYear(),
+
                 state.month.getMonth() + 1,
+
                 1
             );
 
             renderCalendar();
         }
     );
-
-    // Current month
 
     $('#today-month').addEventListener(
+
         'click',
+
         () => {
+
             state.month = new Date(
+
                 new Date().getFullYear(),
+
                 new Date().getMonth(),
+
                 1
             );
 
@@ -1122,102 +2555,233 @@ function bind() {
         }
     );
 
-    // Filter posts
+
+    /* =====================================
+       FILTER POSTS
+       ===================================== */
 
     $('#post-filter').addEventListener(
+
         'change',
+
         renderList
     );
 
-    // Calendar and list views
+
+    /* =====================================
+       SWITCH VIEW
+       ===================================== */
 
     document.querySelectorAll('[data-view]')
-        .forEach(b => {
+        .forEach(button => {
 
-            b.addEventListener('click', () => {
+            button.addEventListener(
 
-                state.view = b.dataset.view;
+                'click',
 
-                render();
-            });
+                () => {
+
+                    state.view =
+                        button.dataset.view;
+
+                    render();
+                }
+            );
         });
 
-    // Dynamic buttons
 
-    document.addEventListener('click', e => {
+    /* =====================================
+       DYNAMIC BUTTONS
+       ===================================== */
 
-        const open = e.target.closest('[data-open]');
+    document.addEventListener(
 
-        if (open) {
-            openEditor(open.dataset.open);
+        'click',
+
+        event => {
+
+            const open =
+                event.target.closest('[data-open]');
+
+            if (open) {
+
+                openEditor(
+                    open.dataset.open
+                );
+
+                return;
+            }
+
+            const remove =
+                event.target.closest('[data-remove]');
+
+            if (remove) {
+
+                removePost(
+                    remove.dataset.remove
+                );
+
+                return;
+            }
+
+            if (
+                state.busy ||
+                state.editorLocked ||
+                !$('#post-dialog').open
+            ) {
+                return;
+            }
+
+            /* =============================
+               REMOVE EXISTING MEDIA
+               ============================= */
+
+            const media =
+                event.target.closest(
+                    '[data-media-remove]'
+                );
+
+            if (media) {
+
+                state.media.splice(
+
+                    Number(
+                        media.dataset.mediaRemove
+                    ),
+
+                    1
+                );
+
+                renderMedia();
+
+                return;
+            }
+
+            /* =============================
+               REMOVE PENDING FILE
+               ============================= */
+
+            const file =
+                event.target.closest(
+                    '[data-file-remove]'
+                );
+
+            if (file) {
+
+                state.files.splice(
+
+                    Number(
+                        file.dataset.fileRemove
+                    ),
+
+                    1
+                );
+
+                renderMedia();
+            }
         }
+    );
 
-        const del = e.target.closest('[data-remove]');
 
-        if (del) {
-            removePost(del.dataset.remove);
-        }
-
-        const media = e.target.closest(
-            '[data-media-remove]'
-        );
-
-        if (
-            media &&
-            !state.busy &&
-            editable(
-                state.posts.find(
-                    p => p.id ===
-                        $('#post-form').elements.id.value
-                )
-            )
-        ) {
-
-            state.media.splice(
-                Number(media.dataset.mediaRemove),
-                1
-            );
-
-            renderMedia();
-        }
-    });
-
-    // Mobile sidebar
+    /* =====================================
+       MOBILE SIDEBAR
+       ===================================== */
 
     $('#planner-menu-toggle').addEventListener(
+
         'click',
+
         () => {
+
             $('.admin-sidebar')
                 .classList.toggle('open');
         }
     );
 }
 
-// ==========================================
-// INITIALIZATION
-// ==========================================
+
+/* =========================================
+   AUTOMATIC REFRESH
+   ========================================= */
+
+function startAutoRefresh() {
+
+    setInterval(async () => {
+
+        if (
+
+            state.busy ||
+
+            state.refreshing ||
+
+            $('#post-dialog').open ||
+
+            document.hidden
+
+        ) {
+
+            return;
+        }
+
+        state.refreshing = true;
+
+        try {
+
+            await load();
+
+        } catch (error) {
+
+            console.warn(
+
+                'Planner refresh failed:',
+
+                error.message
+            );
+
+        } finally {
+
+            state.refreshing = false;
+        }
+
+    }, 15000);
+}
+
+
+/* =========================================
+   INITIALIZATION
+   ========================================= */
 
 async function init() {
 
     try {
 
-        const session = await requireAuth();
+        const session =
+            await requireAuth();
 
-        if (!session) return;
+        if (!session) {
+            return;
+        }
 
         state.user =
+
             session.user ||
+
             session?.data?.user;
 
         if (!state.user) {
 
-            const { data } =
+            const { data, error } =
                 await supabase.auth.getUser();
+
+            if (error) {
+                throw error;
+            }
 
             state.user = data.user;
         }
 
         if (!state.user) {
+
             throw new Error(
                 'You must be signed in.'
             );
@@ -1227,48 +2791,18 @@ async function init() {
 
         await load();
 
-        // Automatic status refresh
+        startAutoRefresh();
 
-        let refreshing = false;
-
-        setInterval(async () => {
-
-            if (
-                state.busy ||
-                refreshing ||
-                $('#post-dialog').open ||
-                document.hidden
-            ) {
-                return;
-            }
-
-            refreshing = true;
-
-            try {
-
-                await load();
-
-            } catch (e) {
-
-                console.warn(
-                    'Planner refresh failed',
-                    e.message
-                );
-
-            } finally {
-
-                refreshing = false;
-            }
-
-        }, 15000);
-
-    } catch (e) {
+    } catch (error) {
 
         notify(
-            `Unable to initialize planner: ${e.message}`,
+
+            `Unable to initialize planner: ${error.message}`,
+
             true
         );
     }
 }
+
 
 init();
