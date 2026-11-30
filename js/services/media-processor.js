@@ -1402,3 +1402,172 @@ export async function prepareMultipleMedia(
 
     return results;
 }
+
+
+/* =========================================
+   FACEBOOK PLATFORM REQUIREMENTS
+   ========================================= */
+
+PLATFORM_REQUIREMENTS.facebook = {
+
+    imageFormat: 'image/jpeg',
+    extension: 'jpg',
+
+    minWidth: 320,
+    maxWidth: 2048,
+
+    minAspectRatio: 0.5,
+    maxAspectRatio: 2,
+
+    maxFileSize: 8 * MB,
+
+    background: '#FFFFFF',
+    resizeMode: 'contain',
+
+    postTypes: {
+
+        /* =================================
+           TEXT POST
+           ================================= */
+
+        text: {
+
+            allowedKinds: [],
+
+            minItems: 0,
+            maxItems: 0
+        },
+
+        /* =================================
+           SINGLE IMAGE
+           ================================= */
+
+        image: {
+
+            allowedKinds: ['image'],
+
+            minItems: 1,
+            maxItems: 1
+        },
+
+        /* =================================
+           MULTIPLE IMAGES
+           ================================= */
+
+        carousel: {
+
+            allowedKinds: ['image'],
+
+            minItems: 2,
+            maxItems: 10
+        },
+
+        /* =================================
+           REGULAR VIDEO
+           ================================= */
+
+        video: {
+
+            allowedKinds: ['video'],
+
+            minItems: 1,
+            maxItems: 1,
+
+            video: {
+
+                formats: ['video/mp4'],
+
+                minDuration: 3,
+                maxDuration: 3600,
+
+                minWidth: 320,
+                minHeight: 320,
+
+                maxWidth: 1920,
+                maxHeight: 1920,
+
+                preferredAspectRatio: null,
+
+                maxFileSize: 50 * MB
+            }
+        },
+
+        /* =================================
+           FACEBOOK REEL
+           ================================= */
+
+        reel: {
+
+            allowedKinds: ['video'],
+
+            minItems: 1,
+            maxItems: 1,
+
+            video: {
+
+                formats: ['video/mp4'],
+
+                minDuration: 4,
+                maxDuration: 90,
+
+                minWidth: 540,
+                minHeight: 960,
+
+                maxWidth: 1080,
+                maxHeight: 1920,
+
+                preferredAspectRatio: 9 / 16,
+
+                maxFileSize: 50 * MB
+            }
+        },
+
+        /* =================================
+           FACEBOOK STORY
+           ================================= */
+
+        story: {
+
+            allowedKinds: [
+                'image',
+                'video'
+            ],
+
+            minItems: 1,
+            maxItems: 1,
+
+            fixedWidth: 1080,
+            fixedHeight: 1920,
+
+            video: {
+
+                formats: ['video/mp4'],
+
+                minDuration: 3,
+                maxDuration: 60,
+
+                minWidth: 540,
+                minHeight: 960,
+
+                maxWidth: 1080,
+                maxHeight: 1920,
+
+                preferredAspectRatio: 9 / 16,
+
+                maxFileSize: 50 * MB
+            }
+        },
+
+        /* =================================
+           LINK POST
+           ================================= */
+
+        link: {
+
+            allowedKinds: [],
+
+            minItems: 0,
+            maxItems: 0
+        }
+    }
+};

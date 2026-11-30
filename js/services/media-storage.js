@@ -27,12 +27,17 @@ const FILE_EXTENSIONS = {
     'video/quicktime': 'mov'
 };
 
+
 const SUPPORTED_POST_TYPES = [
     'image',
     'carousel',
     'reel',
-    'story'
+    'story',
+    'text',
+    'video',
+    'link'
 ];
+
 
 
 /* =========================================

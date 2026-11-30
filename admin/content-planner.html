@@ -114,6 +114,10 @@
                 </div>
 
 
+                <!-- =====================================
+                     STATISTICS
+                     ===================================== -->
+
                 <div
                     class="cp-stats"
                     id="cp-stats">
@@ -126,6 +130,10 @@
                     hidden>
                 </div>
 
+
+                <!-- =====================================
+                     TOOLBAR
+                     ===================================== -->
 
                 <div class="cp-toolbar">
 
@@ -179,6 +187,10 @@
                 </div>
 
 
+                <!-- =====================================
+                     CALENDAR VIEW
+                     ===================================== -->
+
                 <div id="calendar-view">
 
                     <div class="cp-weekdays">
@@ -200,6 +212,10 @@
 
                 </div>
 
+
+                <!-- =====================================
+                     LIST VIEW
+                     ===================================== -->
 
                 <div id="list-view" hidden>
 
@@ -249,13 +265,21 @@
                 </div>
 
 
+                <!-- =====================================
+                     PLATFORM INFORMATION
+                     ===================================== -->
+
                 <p class="cp-footnote">
 
-                    Instagram publishing supports images,
-                    carousels, reels and stories.
+                    Instagram supports images, carousels,
+                    reels and stories.
 
-                    Facebook, Pinterest and TikTok
-                    integrations are coming soon.
+                    Facebook supports text, images,
+                    multiple images, videos, reels,
+                    stories and link posts.
+
+                    Pinterest and TikTok integrations
+                    are coming soon.
 
                 </p>
 
@@ -301,13 +325,18 @@
             <input type="hidden" name="id">
 
 
-            <!-- POST TYPE -->
+            <!-- =====================================
+                 POST TYPE
+                 ===================================== -->
 
             <fieldset class="cp-type-fieldset">
 
                 <legend>Post type</legend>
 
                 <div class="cp-post-types">
+
+
+                    <!-- SINGLE IMAGE -->
 
                     <label class="cp-type-option">
 
@@ -330,6 +359,8 @@
                     </label>
 
 
+                    <!-- CAROUSEL -->
+
                     <label class="cp-type-option">
 
                         <input
@@ -349,6 +380,8 @@
 
                     </label>
 
+
+                    <!-- REEL -->
 
                     <label class="cp-type-option">
 
@@ -370,6 +403,8 @@
                     </label>
 
 
+                    <!-- STORY -->
+
                     <label class="cp-type-option">
 
                         <input
@@ -389,12 +424,80 @@
 
                     </label>
 
+
+                    <!-- TEXT POST -->
+
+                    <label class="cp-type-option">
+
+                        <input
+                            type="radio"
+                            name="post_type"
+                            value="text">
+
+                        <span class="cp-type-content">
+
+                            <strong>Text</strong>
+
+                            <small>
+                                Text only
+                            </small>
+
+                        </span>
+
+                    </label>
+
+
+                    <!-- VIDEO POST -->
+
+                    <label class="cp-type-option">
+
+                        <input
+                            type="radio"
+                            name="post_type"
+                            value="video">
+
+                        <span class="cp-type-content">
+
+                            <strong>Video</strong>
+
+                            <small>
+                                One MP4 video
+                            </small>
+
+                        </span>
+
+                    </label>
+
+
+                    <!-- LINK POST -->
+
+                    <label class="cp-type-option">
+
+                        <input
+                            type="radio"
+                            name="post_type"
+                            value="link">
+
+                        <span class="cp-type-content">
+
+                            <strong>Link</strong>
+
+                            <small>
+                                Website link
+                            </small>
+
+                        </span>
+
+                    </label>
+
                 </div>
 
             </fieldset>
 
 
-            <!-- POST TITLE -->
+            <!-- =====================================
+                 POST TITLE
+                 ===================================== -->
 
             <label>
 
@@ -409,7 +512,9 @@
             </label>
 
 
-            <!-- CAPTION -->
+            <!-- =====================================
+                 CAPTION
+                 ===================================== -->
 
             <label id="cp-caption-field">
 
@@ -427,20 +532,26 @@
                 class="cp-hint"
                 hidden>
 
-                Instagram Stories do not support a separate
-                caption in this publisher. Add any text
-                directly to your image or video.
+                Stories do not support a separate
+                caption in the current publishers.
+                Add any text directly to your image
+                or video.
 
             </p>
 
 
-            <!-- PLATFORMS -->
+            <!-- =====================================
+                 PLATFORMS
+                 ===================================== -->
 
             <fieldset>
 
                 <legend>Platforms</legend>
 
                 <div class="cp-platforms">
+
+
+                    <!-- INSTAGRAM -->
 
                     <label>
 
@@ -453,6 +564,9 @@
 
                     </label>
 
+
+                    <!-- FACEBOOK -->
+
                     <label>
 
                         <input
@@ -464,6 +578,9 @@
 
                     </label>
 
+
+                    <!-- PINTEREST -->
+
                     <label>
 
                         <input
@@ -474,6 +591,9 @@
                         Pinterest
 
                     </label>
+
+
+                    <!-- TIKTOK -->
 
                     <label>
 
@@ -490,17 +610,20 @@
 
                 <p class="cp-hint" id="cp-platform-hint">
 
-                    Automatic publishing is currently
-                    available for Instagram-only posts.
+                    Automatic publishing is available
+                    for supported Instagram-only and
+                    Facebook-only posts.
 
                 </p>
 
             </fieldset>
 
 
-            <!-- DESTINATION LINK -->
+            <!-- =====================================
+                 DESTINATION LINK
+                 ===================================== -->
 
-            <label>
+            <label id="cp-link-field">
 
                 Website / destination link
 
@@ -509,17 +632,26 @@
                     name="link_url"
                     placeholder="https://morethanonedesign.com/...">
 
-                <small>
-                    Internal planning reference.
-                    Not automatically added to Instagram posts.
+                <small id="cp-link-hint">
+
+                    Published as a destination link
+                    for Facebook Link posts.
+
+                    For other post types, this is
+                    an internal planning reference.
+
                 </small>
 
             </label>
 
 
-            <!-- MEDIA UPLOAD -->
+            <!-- =====================================
+                 MEDIA UPLOAD
+                 ===================================== -->
 
-            <div class="cp-upload-section">
+            <div
+                class="cp-upload-section"
+                id="cp-upload-section">
 
                 <label class="cp-upload-area">
 
@@ -558,7 +690,9 @@
             </div>
 
 
-            <!-- PUBLICATION DATE -->
+            <!-- =====================================
+                 PUBLICATION DATE
+                 ===================================== -->
 
             <div class="cp-two">
 
@@ -593,7 +727,9 @@
             </p>
 
 
-            <!-- EDITOR NOTIFICATION -->
+            <!-- =====================================
+                 EDITOR NOTIFICATION
+                 ===================================== -->
 
             <p
                 id="cp-editor-notice"
@@ -603,7 +739,9 @@
             </p>
 
 
-            <!-- ACTION BUTTONS -->
+            <!-- =====================================
+                 ACTION BUTTONS
+                 ===================================== -->
 
             <div class="cp-dialog-actions">
 
@@ -638,6 +776,10 @@
 
     </dialog>
 
+
+    <!-- =====================================
+         SCRIPTS
+         ===================================== -->
 
     <script
         src="../js/admin-navigation.js"

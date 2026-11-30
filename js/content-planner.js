@@ -29,6 +29,9 @@ const $ = selector =>
    ========================================= */
 
 const POST_TYPES = {
+    text: {label:'Text', minItems:0,maxItems:0,kinds:[],accept:'',title:'No media',hint:'Text only.'},
+    link: {label:'Link', minItems:0,maxItems:0,kinds:[],accept:'',title:'No media',hint:'Website link only.'},
+    video: {label:'Video', minItems:1,maxItems:1,kinds:['video'],accept:'.mp4',title:'Upload video',hint:'Select one MP4 video.'},
 
     image: {
         label: 'Single Image',
@@ -47,7 +50,7 @@ const POST_TYPES = {
         kinds: ['image'],
         accept: '.png,.jpg,.jpeg,.webp',
         title: 'Upload carousel images',
-        hint: 'Select 2–10 images. Images are prepared at 1080 × 1350 pixels.'
+        hint: 'Select 2–10 images. Images are prepared for the selected platform.'
     },
 
     reel: {
@@ -214,6 +217,13 @@ function getCurrentPost() {
 }
 
 
+function livePlatform(platforms, type = state.postType) {
+    if (platforms.length !== 1) return null;
+    if (platforms[0] === 'facebook') return 'facebook';
+    if (platforms[0] === 'instagram' && ['image','carousel','reel','story'].includes(type)) return 'instagram';
+    return null;
+}
+function platformName(platform) { return platform === 'facebook' ? 'Facebook' : 'Instagram'; }
 function isInstagramOnly(platforms) {
 
     return (
@@ -288,6 +298,8 @@ function editable(post) {
         ['draft', 'scheduled']
             .includes(post.status) &&
 
+        !post.facebook_post_id && !post.facebook_video_id && !post.facebook_publish_attempted_at &&
+        !(post.facebook_photo_ids?.length) &&
         !post.instagram_media_id &&
 
         !post.instagram_container_id &&
@@ -528,19 +540,19 @@ function renderList() {
                             ? `
                                 <p class="cp-processing-message">
 
-                                    ${post.instagram_publish_attempted_at
+                                    ${(post.instagram_publish_attempted_at || post.facebook_publish_attempted_at)
                                         ? 'Publication awaiting confirmation.'
-                                        : 'Instagram publication is in progress.'}
+                                        : 'Publication is in progress.'}
 
                                 </p>
                             `
                             : ''
                         }
 
-                        ${post.publish_error
+                        ${(post.facebook_publish_error || post.publish_error)
                             ? `
                                 <p class="cp-post-error">
-                                    ${esc(post.publish_error)}
+                                    ${esc((post.facebook_publish_error || post.publish_error))}
                                 </p>
                             `
                             : ''
@@ -665,10 +677,27 @@ function getInstagramPath(media) {
 }
 
 
-function validMediaOwnership(media, ownerId) {
+function platformPath(media, platform) {
+    return platform === 'facebook' ? media?.versions?.facebook?.path || '' : getInstagramPath(media);
+}
+function isFacebookReady(media, postType) {
+    const v = media?.versions?.facebook;
+    if (!v || v.post_type !== postType || v.kind !== media.kind || !v.path) return false;
+    const req = getPlatformRequirements('facebook', postType);
+    if (!req.allowedKinds.includes(media.kind)) return false;
+    if (media.kind === 'image') {
+        return /\.jpe?g$/i.test(v.path) && Number.isFinite(v.width) && Number.isFinite(v.height) && v.width > 0 && v.height > 0 &&
+            (postType !== 'story' || (v.width === 1080 && v.height === 1920));
+    }
+    return media.kind === 'video' && /\.mp4$/i.test(v.path) && Number.isFinite(v.duration) && v.duration > 0;
+}
+function platformReady(media, type, platform) {
+    return platform === 'facebook' ? isFacebookReady(media,type) : isInstagramReady(media,type);
+}
+function validMediaOwnership(media, ownerId, platform = 'instagram') {
 
     const path =
-        getInstagramPath(media);
+        platformPath(media, platform);
 
     return (
 
@@ -676,7 +705,7 @@ function validMediaOwnership(media, ownerId) {
 
         path.startsWith(`${ownerId}/`) &&
 
-        !path.includes('..')
+        !path.includes('..') && !path.includes('\\')
     );
 }
 
@@ -811,7 +840,7 @@ function formatFileSize(bytes) {
 function getMediaDescription(media) {
 
     const version =
-        media.versions?.instagram;
+        media.versions?.[getSelectedPlatforms()[0]] || media.versions?.instagram;
 
     const source =
         version || media;
@@ -858,6 +887,9 @@ function getMediaDescription(media) {
 
         parts.push('Instagram ready');
     }
+    if (isFacebookReady(media, state.postType)) {
+        parts.push('Facebook ready');
+    }
 
     return parts.join(' · ');
 }
@@ -888,13 +920,12 @@ function renderMedia() {
                         )}
                     </small>
 
-                    ${getSelectedPlatforms().includes('instagram') &&
-                        !isInstagramReady(media, state.postType)
+                    ${getSelectedPlatforms().some(p => livePlatform([p]) && !platformReady(media, state.postType, p))
                         ? `
                             <small class="cp-media-warning">
 
                                 Re-upload required before
-                                Instagram publication.
+                                publication on the selected platform.
 
                             </small>
                         `
@@ -1026,9 +1057,10 @@ function updatePostTypeUI() {
         state.postType === 'story';
 
     const instagramOnly =
-        isInstagramOnly(
-            getSelectedPlatforms()
-        );
+        Boolean(livePlatform(getSelectedPlatforms()));
+
+    $('.cp-upload-section').hidden = config.maxItems === 0;
+    input.disabled = state.editorLocked || config.maxItems === 0;
 
     input.accept =
         config.accept;
@@ -1081,15 +1113,15 @@ function updatePlatformUI() {
         getSelectedPlatforms();
 
     const instagramOnly =
-        isInstagramOnly(platforms);
+        Boolean(livePlatform(platforms));
 
     $('#cp-platform-hint').textContent =
 
         instagramOnly
 
-            ? 'Instagram automatic publishing is available.'
+            ? `${platformName(platforms[0])} automatic publishing is available.`
 
-            : 'Other platforms currently support draft planning only.';
+            : 'Choose one supported platform and post type to publish or schedule.';
 
     $('#publish-now').disabled =
         state.editorLocked ||
@@ -1312,7 +1344,7 @@ function openEditor(id = null) {
     if (post?.publish_error) {
 
         editorNotice(
-            post.publish_error,
+            (post.facebook_publish_error || post.publish_error),
             true
         );
 
@@ -1322,11 +1354,11 @@ function openEditor(id = null) {
 
         editorNotice(
 
-            post.instagram_publish_attempted_at
+            (post.instagram_publish_attempted_at || post.facebook_publish_attempted_at)
 
                 ? 'Publication awaiting confirmation. Do not publish again.'
 
-                : 'Instagram is processing this publication.'
+                : 'The platform is processing this publication.'
         );
     }
 }
@@ -1443,6 +1475,13 @@ async function validateSelectedFiles() {
 
     try {
 
+        if (platforms.includes('instagram') && !livePlatform(['instagram'], postType)) throw new Error('This post type is not supported on Instagram.');
+        if (live && postType === 'text' && !form.elements.caption.value.trim()) throw new Error('Enter the text of your post.');
+        if (live && postType === 'link') {
+            let url;
+            try { url = new URL(form.elements.link_url.value.trim()); } catch { throw new Error('Enter a valid website URL.'); }
+            if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use an HTTP or HTTPS URL without credentials.');
+        }
         const metadata =
             files.map(validateMedia);
 
@@ -1485,20 +1524,17 @@ async function validateSelectedFiles() {
                VIDEO VALIDATION
                ============================= */
 
-            if (
-                item.kind === 'video' &&
-                platforms.includes('instagram')
-            ) {
+            for (const platform of platforms.filter(p => livePlatform([p], postType))) {
+                if (item.kind !== 'video') continue;
 
                 const prepared =
                     await prepareMediaForPlatform(
                         file,
-                        'instagram',
+                        platform,
                         postType
                     );
 
-                warnings =
-                    prepared.warnings || [];
+                warnings.push(...(prepared.warnings || []));
             }
 
             validated.push({
@@ -1553,16 +1589,14 @@ async function validateSelectedFiles() {
 function validateExistingInstagramMedia(
     media,
     postType,
-    ownerId
+    ownerId,
+    platform
 ) {
 
     for (const item of media) {
 
         if (
-            !isInstagramReady(
-                item,
-                postType
-            )
+            !platformReady(item, postType, platform)
         ) {
 
             throw new Error(
@@ -1578,7 +1612,7 @@ function validateExistingInstagramMedia(
         if (
             !validMediaOwnership(
                 item,
-                ownerId
+                ownerId, platform
             )
         ) {
 
@@ -1662,6 +1696,7 @@ async function save(action) {
 
     const live =
         action !== 'draft';
+    const platform = livePlatform(platforms, postType);
 
     const ownerId =
         old?.created_by ||
@@ -1693,14 +1728,14 @@ async function save(action) {
 
         if (
             live &&
-            !isInstagramOnly(platforms)
+            !platform
         ) {
 
             throw new Error(
 
                 'Automatic publishing currently supports ' +
 
-                'Instagram-only posts.'
+                'one supported Instagram or Facebook platform.'
             );
         }
 
@@ -1717,6 +1752,13 @@ async function save(action) {
             );
         }
 
+        if (platforms.includes('instagram') && !livePlatform(['instagram'], postType)) throw new Error('This post type is not supported on Instagram.');
+        if (live && postType === 'text' && !form.elements.caption.value.trim()) throw new Error('Enter the text of your post.');
+        if (live && postType === 'link') {
+            let url;
+            try { url = new URL(form.elements.link_url.value.trim()); } catch { throw new Error('Enter a valid website URL.'); }
+            if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use an HTTP or HTTPS URL without credentials.');
+        }
         const metadata =
             files.map(validateMedia);
 
@@ -1737,7 +1779,7 @@ async function save(action) {
             validateExistingInstagramMedia(
                 state.media,
                 postType,
-                ownerId
+                ownerId, platform
             );
         }
 
@@ -1799,7 +1841,7 @@ async function save(action) {
 
             `Publish this ${postTypeText(postType)} ` +
 
-            'to Instagram now?'
+            `to ${platformName(platform)} now?`
         )
     ) {
         return;
@@ -1817,7 +1859,7 @@ async function save(action) {
         caption:
 
             postType === 'story' &&
-            isInstagramOnly(platforms)
+            Boolean(platform)
 
                 ? ''
 
@@ -1905,7 +1947,7 @@ async function save(action) {
             validateExistingInstagramMedia(
                 media,
                 postType,
-                ownerId
+                ownerId, platform
             );
 
             media = media.map(item => ({
@@ -1913,7 +1955,7 @@ async function save(action) {
                 ...item,
 
                 path:
-                    getInstagramPath(item)
+                    platformPath(item, platform)
             }));
 
             if (
@@ -1963,6 +2005,9 @@ async function save(action) {
 
                 .eq('updated_at', old.updated_at)
 
+                .is('facebook_post_id', null)
+                .is('facebook_video_id', null)
+                .is('facebook_publish_attempted_at', null)
                 .is('instagram_media_id', null)
 
                 .is('instagram_container_id', null)
@@ -2018,10 +2063,10 @@ async function save(action) {
         if (action === 'publish') {
 
             notify(
-                'Publishing to Instagram...'
+                `Publishing to ${platformName(platform)}...`
             );
 
-            await publishNow(savedId);
+            await publishNow(savedId, platform);
 
         } else {
 
@@ -2029,7 +2074,7 @@ async function save(action) {
 
                 action === 'scheduled'
 
-                    ? 'Post scheduled for automatic Instagram publication.'
+                    ? `Post scheduled for automatic ${platformName(platform)} publication.`
 
                     : 'Draft saved.'
             );
@@ -2114,7 +2159,7 @@ async function save(action) {
    PUBLISH NOW
    ========================================= */
 
-async function publishNow(postId) {
+async function publishNow(postId, platform) {
 
     const {
         data: sessionData,
@@ -2134,7 +2179,7 @@ async function publishNow(postId) {
     const { data, error } =
         await supabase.functions.invoke(
 
-            'instagram-publisher',
+            `${platform}-publisher`,
 
             {
 
@@ -2215,7 +2260,7 @@ async function publishNow(postId) {
 
         notify(
 
-            'Instagram is processing your media. ' +
+            `${platformName(platform)} is processing your media. ` +
 
             'The scheduler will continue automatically.'
         );
@@ -2231,7 +2276,7 @@ async function publishNow(postId) {
 
         notify(
 
-            'Post published successfully on Instagram.'
+            `Post published successfully on ${platformName(platform)}.`
         );
 
         return;
@@ -2294,6 +2339,9 @@ async function removePost(id) {
 
                 .eq('updated_at', post.updated_at)
 
+                .is('facebook_post_id', null)
+                .is('facebook_video_id', null)
+                .is('facebook_publish_attempted_at', null)
                 .is('instagram_media_id', null)
 
                 .is('instagram_container_id', null)

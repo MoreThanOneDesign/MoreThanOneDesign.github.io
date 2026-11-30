@@ -1,7 +1,7 @@
 
 /* =========================================
    MORETHANONEDESIGN
-   CONTENT PLANNER
+   UNIVERSAL CONTENT PLANNER
    ========================================= */
 
 .cp-main {
@@ -342,7 +342,8 @@
 }
 
 .cp-type-badge,
-.cp-status-badge {
+.cp-status-badge,
+.cp-platform-badge {
     display: inline-flex;
     align-items: center;
     border-radius: 20px;
@@ -357,6 +358,11 @@
     color: #6f6255;
     border: 1px solid #e9e3dc;
 }
+
+
+/* =========================================
+   STATUS BADGES
+   ========================================= */
 
 .cp-status-badge.draft {
     background: #f0f0f0;
@@ -382,6 +388,41 @@
     background: #fae6e6;
     color: #a33b3b;
 }
+
+
+/* =========================================
+   PLATFORM BADGES
+   ========================================= */
+
+.cp-platform-badge {
+    background: #f7f5f2;
+    color: #6f6255;
+}
+
+.cp-platform-badge.instagram {
+    background: #f8edf3;
+    color: #a64b78;
+}
+
+.cp-platform-badge.facebook {
+    background: #eaf0fc;
+    color: #315da8;
+}
+
+.cp-platform-badge.pinterest {
+    background: #fbe9e9;
+    color: #ad2831;
+}
+
+.cp-platform-badge.tiktok {
+    background: #eeeeee;
+    color: #292929;
+}
+
+
+/* =========================================
+   PUBLICATION STATUS MESSAGES
+   ========================================= */
 
 .cp-post .cp-processing-message {
     color: #42658d;
@@ -671,9 +712,37 @@
     outline-offset: 3px;
 }
 
+
+/* =========================================
+   UNAVAILABLE POST TYPES
+   ========================================= */
+
 .cp-type-option input:disabled + .cp-type-content {
     cursor: not-allowed;
     opacity: 0.65;
+}
+
+.cp-form .cp-type-option:has(input:disabled) {
+    cursor: not-allowed;
+}
+
+.cp-type-option:has(input:disabled)
+.cp-type-content {
+    opacity: 0.45;
+    background: #f7f5f2;
+    border-color: #e9e3dc;
+    box-shadow: none;
+}
+
+.cp-type-option:has(input:disabled):hover
+.cp-type-content {
+    background: #f7f5f2;
+    border-color: #e9e3dc;
+}
+
+.cp-type-option:has(input:checked:disabled)
+.cp-type-content {
+    border-color: #8e7d69;
 }
 
 
@@ -710,6 +779,11 @@
     border-color: #c1b3a2;
 }
 
+.cp-platforms label:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
 .cp-platforms input {
     margin: 0;
     flex-shrink: 0;
@@ -717,6 +791,21 @@
 
 #cp-platform-hint {
     margin-top: 12px;
+}
+
+
+/* =========================================
+   DESTINATION LINK
+   ========================================= */
+
+#cp-link-field {
+    min-width: 0;
+}
+
+#cp-link-hint {
+    color: #82796f;
+    font-size: 11px;
+    line-height: 1.6;
 }
 
 
@@ -996,6 +1085,14 @@
 
 .cp-main [hidden],
 .cp-dialog [hidden] {
+    display: none !important;
+}
+
+.cp-form .cp-type-option[hidden],
+.cp-form .cp-upload-section[hidden],
+.cp-form #cp-caption-field[hidden],
+.cp-form #cp-link-field[hidden],
+.cp-form #cp-story-caption-hint[hidden] {
     display: none !important;
 }
 
